@@ -32,4 +32,13 @@ export default tseslint.config(
       "prettier/prettier": ["error", { endOfLine: "auto" }],
     },
   },
+  {
+    // `expect(mocked.method).toHaveBeenCalled()` is the standard Jest idiom and
+    // always reads a method unbound; typescript-eslint recommends turning the
+    // rule off for Jest tests (or using eslint-plugin-jest's variant).
+    files: ['**/*.spec.ts', '**/*.integration-spec.ts', 'test/**/*.ts'],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
 );
