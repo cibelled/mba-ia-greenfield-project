@@ -121,6 +121,9 @@ These settings are required in `package.json` (jest config) and `test/jest-e2e.j
 
 - `setupFiles: ["dotenv/config"]` — without this, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS.
 - `testRegex: '.*\\.(spec|integration-spec)\\.ts$'` — covers both unit (`*.spec.ts`) and integration (`*.integration-spec.ts`) suffixes.
+- `forceExit: true` (both configs) — `@nestjs-modules/mailer`'s `HandlebarsAdapter` loads the native `@css-inline/css-inline` addon at import time, which leaves a `CustomGC` handle (`--detectOpenHandles`) that no app teardown can close; without it Jest never exits after the run. Still close apps/data sources in `afterAll` — `forceExit` only covers this third-party handle.
+- `testTimeout` (30 s unit/integration, 60 s e2e) — booting modules against the real DB on the Docker bind mount routinely exceeds Jest's 5 s default in `beforeAll`.
+- `maxWorkers: 1` in `test/jest-e2e.json` — e2e suites share one database and must run serially.
 
 Do not add new test-file suffixes; if a new test type is needed, update the regex deliberately.
 
