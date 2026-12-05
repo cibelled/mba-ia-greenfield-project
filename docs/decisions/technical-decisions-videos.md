@@ -50,6 +50,7 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option A (single bucket, per-video prefixes)**. It is the simplest layout to bootstrap in compose and to mirror in S3 production, and per-video prefixes make reprocessing and deletion trivial. The CORS difference is small because presigned URLs, not bucket policy, are the access control (TD-09). Abandoned multipart uploads are cleaned by the sweeper (TD-05/TD-12) calling `AbortMultipartUpload`, not by a bucket lifecycle rule: MinIO's lifecycle support for `AbortIncompleteMultipartUpload` differs from AWS (MinIO has its own stale-upload expiry). Move to Option B if upload CORS and read policies ever need to diverge.
 
 **Decision:** A (Single bucket, per-video prefixes)
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
 ---
 
@@ -81,6 +82,7 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option A (BullMQ on Redis)**. Official Nest integration plus the most mature retry, stalled-job and deduplication behavior fits long-running FFmpeg jobs, and the Redis cost is one compose service. **Option B is a genuinely close alternative** with lower switching risk than ever: it keeps the exact same code and drops Redis. Its trade-off is backend maturity, not API. Choose B if avoiding a new service outweighs running a newer backend.
 
 **Decision:** A (BullMQ on Redis)
+**Libraries:** @nestjs/bullmq, bullmq
 
 ---
 
@@ -143,6 +145,9 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option B (presigned multipart direct to storage)** — the only option where 10GB uploads put no load on the Next and NestJS processes, it keeps the strict-BFF rule (the browser talks to storage, not to NestJS — consistent with the C4 `frontend → storage` relation), and it maps 1:1 onto production S3. Cost: an extra env-key pair (internal vs public storage endpoint), bucket CORS and abandoned-upload cleanup.
 
 **Decision:** B (S3 multipart upload with presigned part URLs, direct to storage)
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+**Revisions:**
+- 2026-12-04 — Browser↔storage media traffic accepted as a scoped exception to the strict-BFF model: only media bytes (multipart part PUTs here, presigned GETs in TD-09) go browser↔storage; every API call stays behind the Next.js Route Handlers. `next-frontend/CLAUDE.md` § "Talking to the NestJS API" must record this exception, replacing the "Media streaming will eventually come from Object Storage — TBD" note. Rationale: ICC-1 (phase-03-videos validation) — exception só para mídia.
 
 ---
 
@@ -174,6 +179,8 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option A**. It fits TD-04 B, behaves identically on MinIO and S3, and is fully testable with supertest. The sweeper it needs is required anyway for multipart cleanup; its timing and outcome are defined in TD-12.
 
 **Decision:** A (Explicit client handshake: initiate → parts → complete)
+**Revisions:**
+- 2026-12-04 — The phase's new endpoints change the API contract: this phase runs `npm run openapi:export` in `nestjs-project/` and the repo-root sync script that refreshes `next-frontend/openapi.json` and `next-frontend/lib/api/types.gen.ts` (contract-only FE change, no UI), so the FE freshness check stays green. Rationale: DG-1 (phase-03-videos validation) — exportar + sincronizar FE nesta fase.
 
 ---
 
@@ -293,6 +300,9 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option A** — keeps the read path off the Node processes like TD-04 does for writes, while preserving per-request authorization needed for drafts now and visibility rules in Phases 04/05. A CDN in front (Phase 07) can be revisited without changing the API contract.
 
 **Decision:** A (Short-lived presigned GET URLs issued by the API)
+**Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
+**Revisions:**
+- 2026-12-04 — Access rule for Phase 03: only the authenticated owner (the video's channel owner) may obtain stream, thumbnail and download URLs; any other requester gets the domain "not found" response. Public/anonymous access arrives with the Phase 04/05 visibility rules. Rationale: AMB-1 (phase-03-videos validation) — só o dono nesta fase.
 
 ---
 
@@ -324,6 +334,8 @@ Constraints inherited (not reopened): **storage technology = local MinIO with th
 **Recommendation:** **Option A** — the worker uses only a handful of commands (probe, remux/transcode, single-frame thumbnail), so a thin typed wrapper is small, fully testable and immune to wrapper abandonment.
 
 **Decision:** A (Spawn system binaries with a thin typed wrapper)
+**Revisions:**
+- 2026-12-04 — Thumbnail frame policy: frame at 10% of the duration with a minimum offset of 1 s; videos shorter than 1 s use the first frame. Output is JPEG, 1280 px wide with aspect ratio preserved, stored at `videos/{id}/thumbnail.jpg` (TD-01). Rationale: AMB-2 (phase-03-videos validation) — 10% da duração.
 
 ---
 
@@ -433,6 +445,9 @@ Any other transition is rejected (conditional `UPDATE … WHERE processing_statu
 - The column is `status` (no `processing_status`), with values `draft | processing | ready | failed`.
 - `uploading` reads as `draft`: `POST /videos` creates the row as `draft`, "complete" moves `draft → processing`, and the sweeper moves stale `draft` rows (older than the upload TTL) to `failed` with `UPLOAD_ABANDONED`.
 - Retry policy, persisted error fields (`processing_error_code`, `processing_error_message`, `processing_failed_at`), `jobId = videoId` idempotency and conditional updates (`WHERE status = <expected>`) are unchanged.
+
+**Revisions:**
+- 2026-12-04 — Metadata persisted on `processing → ready`: `duration` (seconds), `width`, `height`, `video_codec`, `audio_codec` (nullable — videos without audio), `file_size` (bytes) and `container` (format name), all from ffprobe, stored on the video row and exposed in the API response. Rationale: AMB-3 (phase-03-videos validation) — conjunto técnico exposto na API.
 
 ---
 
