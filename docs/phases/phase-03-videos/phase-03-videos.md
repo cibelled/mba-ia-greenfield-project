@@ -176,7 +176,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.6 — Endpoint POST /videos
 
 **Route:** POST /videos
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-initiate.plan.md`
 **Authorization:** Authenticated (cria no próprio canal)
 
 **Description:** Expõe o pré-cadastro do vídeo como rascunho e o início do upload multipart.
@@ -203,7 +203,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.7 — Endpoint POST /videos/:publicId/upload/parts
 
 **Route:** POST /videos/:publicId/upload/parts
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-parts-presign.plan.md`
 **Authorization:** Owner
 
 **Description:** Entrega ao cliente as URLs pré-assinadas das partes, para o navegador enviar os bytes direto ao storage.
@@ -229,7 +229,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.8 — Endpoint GET /videos/:publicId/upload/parts
 
 **Route:** GET /videos/:publicId/upload/parts
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-parts-list.plan.md`
 **Authorization:** Owner
 
 **Description:** Permite ao cliente descobrir quais partes já chegaram ao storage e retomar um upload interrompido.
@@ -253,7 +253,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.9 — Endpoint POST /videos/:publicId/upload/complete
 
 **Route:** POST /videos/:publicId/upload/complete
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-upload-complete.plan.md`
 **Authorization:** Owner
 
 **Description:** Fecha o upload, dispara o processamento automático e devolve o vídeo em `processing`.
@@ -400,7 +400,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.14 — Endpoint GET /videos/:publicId
 
 **Route:** GET /videos/:publicId
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-get.plan.md`
 **Authorization:** Owner
 
 **Description:** Expõe ao dono o status do ciclo (rascunho → processando → pronto/erro) e os metadados extraídos.
@@ -425,7 +425,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.15 — Endpoint GET /videos/:publicId/media
 
 **Route:** GET /videos/:publicId/media
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-media.plan.md`
 **Authorization:** Owner
 
 **Description:** Entrega as URLs de streaming (com Range), thumbnail e download do vídeo pronto, servidas direto pelo storage.
@@ -450,7 +450,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 ### SI-03.16 — Endpoint POST /videos/:publicId/reprocess
 
 **Route:** POST /videos/:publicId/reprocess
-**Test Specs:** _pending /plan-test-specs_
+**Test Specs:** see `nestjs-project/specs/videos-reprocess.plan.md`
 **Authorization:** Owner
 
 **Description:** Permite ao dono reenviar para processamento um vídeo que falhou durante o processamento.
