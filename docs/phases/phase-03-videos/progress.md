@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 3/18 completed
+**SIs:** 4/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -31,9 +31,13 @@
   - **Timestamps:** `created_at`/`updated_at` use `timestamptz` per the Data Model, while earlier entities use plain `timestamp`.
 
 ### SI-03.4 — QueueModule e produtor de processamento
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 6 passing (`queue.module.spec.ts`, `video-processing.producer.integration-spec.ts` against real Redis); tsc ok; eslint ok
+- **Observations:**
+  - **`@nestjs/bullmq` pinned to `^11.0.5` instead of `^12.0.2`:** 12.x (and its `@nestjs/bull-shared`) is published as ESM only (`"type": "module"`), and the project's CommonJS Jest/ts-jest setup cannot load it ("Unexpected token 'export'"). 11.0.5 is CommonJS and its peers accept `@nestjs/common`/`core` ^11 and `bullmq` ^6, so no Jest config change was needed. `library-refs.md` still lists ^12.0.2; the API surface used (`forRootAsync`, `registerQueue`, `@InjectQueue`, `@Processor`/`WorkerHost`) is the same.
+  - **`ioredis@^5.11.1` added:** bullmq 6 makes `ioredis` an optional peer (`>=5.0.0`) and does not install it, failing at runtime with "BullMQ could not load the optional 'ioredis' package". It is the Redis client TD-02 (BullMQ on Redis) assumes, and the NestJS queues guide installs it alongside bullmq.
+  - **Queue isolation in tests:** the producer uses the fixed queue name, so the integration test empties the queue with `obliterate` before each test and after the suite instead of using a per-suite queue name. This is safe because integration suites run `--runInBand`.
+  - **Job retention:** jobs use `removeOnComplete: true`, and failed jobs are kept so the failure stays inspectable. `removeFailedJob` frees the `jobId` before a reprocess.
 
 ### SI-03.5 — VideosService: pré-cadastro e ciclo do upload
 - **Status:** pending
