@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 4/18 completed
+**SIs:** 5/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -40,9 +40,16 @@
   - **Job retention:** jobs use `removeOnComplete: true`, and failed jobs are kept so the failure stays inspectable. `removeFailedJob` frees the `jobId` before a reprocess.
 
 ### SI-03.5 — VideosService: pré-cadastro e ciclo do upload
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 23 passing in this SI's suites (`videos.service.spec.ts`, `videos.service.integration-spec.ts` against real DB + MinIO + Redis, updated `videos.module.spec.ts`); full suite 196 unit/integration + 52 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **`public_id` retry without SAVEPOINT:** each attempt is a standalone `INSERT` with no surrounding transaction, so a unique violation leaves no aborted transaction to roll back. The SAVEPOINT pattern in `typeorm-queries.md` applies to retries inside a transaction, which this flow does not need.
+  - **Channel lookup:** `initiate` resolves the caller's channel through a new `ChannelsService.findByUserId` (`findOneByOrFail`; every user gets a channel at registration), so `VideosService` does not query the `channels` table directly.
+  - **Shared pg helper:** `isPgUniqueViolationOnColumn` moved from `channels.service.ts` to `src/database/pg-errors.ts` so channels and videos share it. Behavior unchanged; the channels suites still pass.
+  - **Video id generated in the service:** `initiate` generates the UUID before `CreateMultipartUpload`, because the key `videos/{id}/original` derives from it. If the insert fails, the multipart upload is aborted before rethrowing.
+  - **Storage rejection mapping:** `UPLOAD_COMPLETION_FAILED` is raised for the S3 error names `InvalidPart`, `InvalidPartOrder`, `EntityTooSmall` and `NoSuchUpload`; other storage errors propagate. The integration test confirms MinIO answers a wrong ETag with one of them.
+  - **10 GiB check:** covered by the unit test only, since a 10 GiB object cannot be uploaded in a test. The integration test covers the happy path, the duplicate complete and the wrong ETag.
+  - **Part number cap:** the service does not check `part_numbers` against `part_count`; no spec requires it, and an invalid part list is rejected at complete.
 
 ### SI-03.6 — Endpoint POST /videos
 - **Status:** pending

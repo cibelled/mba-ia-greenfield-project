@@ -1,31 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, QueryFailedError } from 'typeorm';
+import { DataSource } from 'typeorm';
+import { isPgUniqueViolationOnColumn } from '../database/pg-errors';
 import { appendRandomSuffix, sanitizeNickname } from './nickname.util';
 import { Channel } from './entities/channel.entity';
 
-const PG_UNIQUE_VIOLATION = '23505';
 const NICKNAME_COLUMN = 'nickname';
 const MAX_RETRIES = 5;
-
-// QueryFailedError copies the pg driver error fields (code, detail) onto itself.
-type PgQueryFailedError = QueryFailedError & {
-  code?: unknown;
-  detail?: unknown;
-};
-
-function isPgUniqueViolationOnColumn(err: unknown, column: string): boolean {
-  if (!(err instanceof QueryFailedError)) return false;
-  const { code, detail } = err as PgQueryFailedError;
-  return (
-    code === PG_UNIQUE_VIOLATION &&
-    typeof detail === 'string' &&
-    detail.includes(column)
-  );
-}
 
 @Injectable()
 export class ChannelsService {
   constructor(private readonly dataSource: DataSource) {}
+
+  /** Every user gets a channel at registration, so absence is an invariant break. */
+  async findByUserId(userId: string): Promise<Channel> {
+    return this.dataSource
+      .getRepository(Channel)
+      .findOneByOrFail({ user_id: userId });
+  }
 
   async createChannel(userId: string, email: string): Promise<Channel> {
     const baseNickname = sanitizeNickname(email.split('@')[0]);
