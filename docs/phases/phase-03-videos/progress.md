@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 5/18 completed
+**SIs:** 6/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -52,9 +52,13 @@
   - **Part number cap:** the service does not check `part_numbers` against `part_count`; no spec requires it, and an invalid part list is rejected at complete.
 
 ### SI-03.6 — Endpoint POST /videos
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-initiate.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-initiate.plan.md`); full suite 196 unit/integration + 56 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Shared e2e helper:** `test/helpers/e2e-app.ts` provides `createE2eApp` (AppModule plus the `main.ts` globals), `clearThrottler` and `registerConfirmAndLogin`, for reuse by the remaining video e2e specs. `auth.e2e-spec.ts` keeps its own copy; switching it over is a separate refactor.
+  - **Storage cleanup in e2e:** the spec aborts the multipart uploads of draft rows before wiping tables, so repeated runs do not leave open uploads in MinIO.
+  - **Allowlist constant:** the MIME allowlist lives in `videos.constants.ts` (`ALLOWED_VIDEO_MIME_TYPES`) next to `MAX_VIDEO_SIZE_BYTES`; the DTO and later code read both from there.
+  - **Response schema:** the 201 body is documented with an inline `schema`, matching the `auth.controller.ts` convention; `@ApiBearerAuth` sits on the controller class since every videos route is authenticated.
 
 ### SI-03.7 — Endpoint POST /videos/:publicId/upload/parts
 - **Status:** pending
