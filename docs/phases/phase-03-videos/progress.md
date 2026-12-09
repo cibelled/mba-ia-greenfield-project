@@ -1,0 +1,106 @@
+# phase-03-videos — Progress
+
+**Status:** in_progress
+**SIs:** 3/18 completed
+
+### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
+- **Status:** completed
+- **Tests:** 10 passing (`src/config/env.validation.integration-spec.ts`); tsc ok; eslint ok
+- **Observations:**
+  - **MinIO image:** no official MinIO tag is pullable anymore (`minio/minio` and `quay.io/minio/minio`, including pinned RELEASE tags, all return not found). Used the maintained community build `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` and `pgsty/mc:RELEASE.2026-11-12T00-00-00Z`, the fallback videos/TD-01 anticipates.
+  - **CORS:** configured with the server env `MINIO_API_CORS_ALLOW_ORIGIN` (origin `http://localhost:3001`) instead of a per-bucket `mc` command. Verified: the preflight `OPTIONS` returns `Access-Control-Allow-Origin: http://localhost:3001`, and responses expose `Etag`, `Accept-Ranges` and `Content-Range`.
+  - **Console port:** the MinIO console port 9001 is not published, because Windows rejects binding it (reserved port range). Only the S3 API on 9000 is exposed.
+  - **Env keys:** the API reads `.env` through `ConfigModule` from the bind mount, so the new keys went to `.env.example`, the local `.env` and the Joi schema. They were not added as Compose `environment` entries; Compose only interpolates the MinIO credentials from the same `.env`.
+  - **Library versions:** npm resolved `@aws-sdk/client-s3`/`s3-request-presigner` `^3.1187.0` and `bullmq` `^6.7.13`, newer patches within the ranges recorded in `library-refs.md`.
+
+### SI-03.2 — StorageModule (clientes S3 e operações de objeto)
+- **Status:** completed
+- **Tests:** 10 passing (`storage.module.spec.ts`, `video-storage-keys.spec.ts`, `storage.service.integration-spec.ts` against real MinIO); tsc ok; eslint ok
+- **Observations:**
+  - **`uploadFile` instead of `putObject`:** the plan's `putObject` (stream) became `uploadFile(key, filePath, contentType)`. S3 caps a single `PutObject` at 5 GB, and a processed MP4 from a 10 GB upload can exceed that, so files larger than one part go through multipart with the same part size used for browser uploads.
+  - **Network-level test checks:** the public endpoint (`localhost:9000`) is unreachable from inside the `nestjs-api` container. The integration test asserts the public host on presigned URLs with the real config, and runs the network-level checks (presigned PUT without checksum headers, `206` on Range, `Content-Disposition` override) through a second instance whose `publicEndpoint` points to the internal host.
+  - **Client shutdown:** both `S3Client`s are destroyed in `onModuleDestroy`, so Jest and the worker shut down cleanly.
+
+### SI-03.3 — Entidade Video, migration e gerador de public_id
+- **Status:** completed
+- **Tests:** 121 passing across 18 suites (this SI's `video.entity.integration-spec.ts`, `public-id.util.spec.ts`, `videos.module.spec.ts`, `migrations.integration-spec.ts`, plus every auth/channels/users suite whose entity arrays were touched); tsc ok; eslint ok
+- **Observations:**
+  - **Numeric columns:** `bigint` (`declared_size`, `file_size`) and `numeric(10,3)` (`duration`) use a value transformer that converts the pg driver's strings to `number`, since sizes up to 10 GiB fit `Number.MAX_SAFE_INTEGER`. A test round-trips 10 GiB, 3.04 and 123456.
+  - **Test entity arrays:** adding `Channel.videos` requires `Video` in every test DataSource that loads `Channel`, so the `ALL_ENTITIES` array was extended in 10 existing test files. The arrays stay duplicated per file as before; centralizing them is a possible follow-up.
+  - **Migration test:** `migrations.integration-spec.ts` now expects 3 migrations, and its revert test checks that undoing the last one (`CreateVideos`) drops `videos` and `video_status_enum`. It previously checked the token tables.
+  - **Timestamps:** `created_at`/`updated_at` use `timestamptz` per the Data Model, while earlier entities use plain `timestamp`.
+
+### SI-03.4 — QueueModule e produtor de processamento
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.5 — VideosService: pré-cadastro e ciclo do upload
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.6 — Endpoint POST /videos
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.7 — Endpoint POST /videos/:publicId/upload/parts
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.8 — Endpoint GET /videos/:publicId/upload/parts
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.9 — Endpoint POST /videos/:publicId/upload/complete
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.10 — FfmpegService (wrapper tipado de ffprobe/ffmpeg)
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.11 — Infra: entrypoint e container do video-worker
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.12 — VideoProcessor: pipeline de processamento e tratamento de falhas
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.13 — VideosService: leitura, URLs de mídia e reprocesso
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.14 — Endpoint GET /videos/:publicId
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.15 — Endpoint GET /videos/:publicId/media
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.16 — Endpoint POST /videos/:publicId/reprocess
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.17 — Sweeper de uploads abandonados
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
+
+### SI-03.18 — Contrato OpenAPI, sincronização do frontend e exceção de mídia no BFF
+- **Status:** pending
+- **Tests:** —
+- **Observations:** none
