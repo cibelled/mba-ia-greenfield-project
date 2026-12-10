@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -10,6 +17,7 @@ import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
+import { PresignPartsDto } from './dto/presign-parts.dto';
 import { VideoStatus } from './entities/video-status.enum';
 import { VideosService } from './videos.service';
 
@@ -69,6 +77,70 @@ export class VideosController {
       upload_id: video.upload_id!,
       part_size: partSize,
       part_count: partCount,
+    };
+  }
+
+  @Post(':publicId/upload/parts')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Presign upload parts',
+    description:
+      'Returns presigned URLs the browser uses to PUT each requested part directly to storage. Only the owner of a draft video may request them.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Presigned part URLs',
+    schema: {
+      properties: {
+        parts: {
+          type: 'array',
+          items: {
+            properties: {
+              part_number: { type: 'integer', example: 1 },
+              url: { type: 'string', format: 'uri' },
+            },
+          },
+        },
+        expires_in: { type: 'integer', example: 3600 },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation failed',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video is no longer a draft',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async presignParts(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+    @Body() dto: PresignPartsDto,
+  ): Promise<{
+    parts: { part_number: number; url: string }[];
+    expires_in: number;
+  }> {
+    const { parts, expiresIn } = await this.videosService.presignParts(
+      user.sub,
+      publicId,
+      dto.part_numbers,
+    );
+    return {
+      parts: parts.map((p) => ({ part_number: p.partNumber, url: p.url })),
+      expires_in: expiresIn,
     };
   }
 }

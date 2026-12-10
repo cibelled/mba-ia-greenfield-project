@@ -1,9 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { DataSource, Not, IsNull, Repository } from 'typeorm';
-import { StorageService } from '../src/storage/storage.service';
-import { videoStorageKeys } from '../src/storage/video-storage-keys';
+import { DataSource, Repository } from 'typeorm';
 import { cleanAllTables } from '../src/test/create-test-data-source';
 import { Video } from '../src/videos/entities/video.entity';
 import { VideoStatus } from '../src/videos/entities/video-status.enum';
@@ -12,6 +10,7 @@ import {
   createE2eApp,
   registerConfirmAndLogin,
 } from './helpers/e2e-app';
+import { abortOpenUploads } from './helpers/videos';
 
 interface InitiateBody {
   public_id: string;
@@ -32,37 +31,23 @@ describe('POST /videos (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
   let videoRepository: Repository<Video>;
-  let storage: StorageService;
   let token: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
     dataSource = app.get(DataSource);
     videoRepository = dataSource.getRepository(Video);
-    storage = app.get(StorageService);
   });
 
-  async function abortOpenUploads(): Promise<void> {
-    const drafts = await videoRepository.find({
-      where: { upload_id: Not(IsNull()) },
-    });
-    for (const video of drafts) {
-      await storage.abortMultipartUpload(
-        videoStorageKeys.original(video.id),
-        video.upload_id!,
-      );
-    }
-  }
-
   beforeEach(async () => {
-    await abortOpenUploads();
+    await abortOpenUploads(app);
     await cleanAllTables(dataSource);
     clearThrottler(app);
     token = await registerConfirmAndLogin(app, 'uploader@example.com');
   });
 
   afterAll(async () => {
-    await abortOpenUploads();
+    await abortOpenUploads(app);
     await cleanAllTables(dataSource);
     await app.close();
   });

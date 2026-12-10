@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 6/18 completed
+**SIs:** 7/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -61,9 +61,11 @@
   - **Response schema:** the 201 body is documented with an inline `schema`, matching the `auth.controller.ts` convention; `@ApiBearerAuth` sits on the controller class since every videos route is authenticated.
 
 ### SI-03.7 — Endpoint POST /videos/:publicId/upload/parts
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-upload-parts-presign.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-upload-parts-presign.plan.md`); full suite 196 unit/integration + 60 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Part number upper bound:** besides the 1–100 entries the contract requires, each part number is capped at 10000 (S3's multipart limit, `MAX_UPLOAD_PART_NUMBER`), so out-of-range numbers fail as `VALIDATION_ERROR` instead of reaching storage. The cap is not tied to the video's `part_count`, as noted in SI-03.5.
+  - **Video e2e helpers:** `test/helpers/videos.ts` holds `initiateDraft` (creates a draft through `POST /videos`) and `abortOpenUploads`; `videos-initiate.e2e-spec.ts` now uses the shared `abortOpenUploads` instead of its local copy.
 
 ### SI-03.8 — Endpoint GET /videos/:publicId/upload/parts
 - **Status:** pending

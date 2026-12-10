@@ -9,6 +9,12 @@ export const ALLOWED_VIDEO_MIME_TYPES = [
   'video/x-matroska',
 ] as const;
 
+/** S3 multipart limits: part numbers run 1..10000. */
+export const MAX_UPLOAD_PART_NUMBER = 10_000;
+
+/** Presigned part URLs a single request may ask for. */
+export const MAX_PRESIGN_PARTS_PER_REQUEST = 100;
+
 export const PUBLIC_ID_MAX_ATTEMPTS = 5;
 
 /** Values persisted in `videos.processing_error_code` (videos/TD-12). */
