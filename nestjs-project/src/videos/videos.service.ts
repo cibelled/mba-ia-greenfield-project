@@ -10,6 +10,8 @@ import {
   UploadCompletionFailedException,
   VideoNotFoundException,
   VideoNotInDraftException,
+  VideoNotReadyException,
+  VideoNotReprocessableException,
 } from '../common/exceptions/domain.exception';
 import storageConfig from '../config/storage.config';
 import { isPgUniqueViolationOnColumn } from '../database/pg-errors';
@@ -22,9 +24,11 @@ import {
 import { videoStorageKeys } from '../storage/video-storage-keys';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './entities/video-status.enum';
+import { attachmentDisposition } from './content-disposition.util';
 import { generatePublicId } from './public-id.util';
 import {
   MAX_VIDEO_SIZE_BYTES,
+  NON_REPROCESSABLE_ERROR_CODES,
   PROCESSING_ERROR_CODES,
   PUBLIC_ID_MAX_ATTEMPTS,
   UPLOAD_COMPLETION_REJECTIONS,
@@ -46,6 +50,31 @@ export interface InitiatedUpload {
 
 export interface PresignedParts {
   parts: { partNumber: number; url: string }[];
+  expiresIn: number;
+}
+
+/** What the owner sees of a video: no internal `id` (videos/TD-06). */
+export type VideoDetails = Pick<
+  Video,
+  | 'public_id'
+  | 'status'
+  | 'original_filename'
+  | 'duration'
+  | 'width'
+  | 'height'
+  | 'video_codec'
+  | 'audio_codec'
+  | 'file_size'
+  | 'container'
+  | 'processing_error_code'
+  | 'processing_error_message'
+  | 'created_at'
+>;
+
+export interface MediaUrls {
+  streamUrl: string;
+  thumbnailUrl: string;
+  downloadUrl: string;
   expiresIn: number;
 }
 
@@ -193,6 +222,84 @@ export class VideosService {
 
     video.status = VideoStatus.PROCESSING;
     video.upload_id = null;
+    return video;
+  }
+
+  async getOwned(userId: string, publicId: string): Promise<VideoDetails> {
+    const video = await this.findOwnedByPublicId(userId, publicId);
+    return {
+      public_id: video.public_id,
+      status: video.status,
+      original_filename: video.original_filename,
+      duration: video.duration,
+      width: video.width,
+      height: video.height,
+      video_codec: video.video_codec,
+      audio_codec: video.audio_codec,
+      file_size: video.file_size,
+      container: video.container,
+      processing_error_code: video.processing_error_code,
+      processing_error_message: video.processing_error_message,
+      created_at: video.created_at,
+    };
+  }
+
+  /**
+   * Short-lived presigned GETs served by the storage itself; the stream URL
+   * supports HTTP Range (videos/TD-09, TD-07).
+   */
+  async getMediaUrls(userId: string, publicId: string): Promise<MediaUrls> {
+    const video = await this.findOwnedByPublicId(userId, publicId);
+    if (video.status !== VideoStatus.READY) {
+      throw new VideoNotReadyException();
+    }
+    const processedKey = videoStorageKeys.processed(video.id);
+    const [streamUrl, thumbnailUrl, downloadUrl] = await Promise.all([
+      this.storage.presignGet(processedKey),
+      this.storage.presignGet(videoStorageKeys.thumbnail(video.id)),
+      this.storage.presignGet(processedKey, {
+        contentDisposition: attachmentDisposition(video.original_filename),
+      }),
+    ]);
+    return {
+      streamUrl,
+      thumbnailUrl,
+      downloadUrl,
+      expiresIn: this.config.presignTtlSeconds,
+    };
+  }
+
+  /** `failed → processing` for a video whose original still exists (videos/TD-12). */
+  async reprocess(userId: string, publicId: string): Promise<Video> {
+    const video = await this.findOwnedByPublicId(userId, publicId);
+    if (
+      video.status !== VideoStatus.FAILED ||
+      NON_REPROCESSABLE_ERROR_CODES.includes(video.processing_error_code ?? '')
+    ) {
+      throw new VideoNotReprocessableException();
+    }
+
+    // The failed job keeps its jobId (= videoId); remove it so enqueue is not
+    // deduplicated away.
+    await this.producer.removeFailedJob(video.id);
+    const result = await this.videoRepository.update(
+      { id: video.id, status: VideoStatus.FAILED },
+      {
+        status: VideoStatus.PROCESSING,
+        processing_error_code: null,
+        processing_error_message: null,
+        processing_failed_at: null,
+      },
+    );
+    if (!result.affected) {
+      throw new VideoNotReprocessableException();
+    }
+    await this.producer.enqueue(video.id);
+
+    video.status = VideoStatus.PROCESSING;
+    video.processing_error_code = null;
+    video.processing_error_message = null;
+    video.processing_failed_at = null;
     return video;
   }
 

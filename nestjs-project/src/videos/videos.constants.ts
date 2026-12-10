@@ -25,6 +25,7 @@ export const PROCESSING_ERROR_CODES = {
   TRANSCODE_FAILED: 'TRANSCODE_FAILED',
   THUMBNAIL_FAILED: 'THUMBNAIL_FAILED',
   STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  UPLOAD_ABANDONED: 'UPLOAD_ABANDONED',
   // Not in the Error Catalog: a worker failure outside the classified steps
   // (e.g. the final database update, or a job stalled too many times).
   PROCESSING_FAILED: 'PROCESSING_FAILED',
@@ -32,6 +33,15 @@ export const PROCESSING_ERROR_CODES = {
 
 export type ProcessingErrorCode =
   (typeof PROCESSING_ERROR_CODES)[keyof typeof PROCESSING_ERROR_CODES];
+
+/**
+ * Failures that delete the original, so a reprocess has nothing to read:
+ * abandoned uploads (videos/TD-12) and uploads over the size cap (TD-08).
+ */
+export const NON_REPROCESSABLE_ERROR_CODES: readonly string[] = [
+  PROCESSING_ERROR_CODES.UPLOAD_ABANDONED,
+  PROCESSING_ERROR_CODES.FILE_TOO_LARGE,
+];
 
 /**
  * S3 error names returned when CompleteMultipartUpload rejects the part list

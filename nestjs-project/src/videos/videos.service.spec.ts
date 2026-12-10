@@ -8,6 +8,8 @@ import {
   UploadCompletionFailedException,
   VideoNotFoundException,
   VideoNotInDraftException,
+  VideoNotReadyException,
+  VideoNotReprocessableException,
 } from '../common/exceptions/domain.exception';
 import storageConfig from '../config/storage.config';
 import { VideoProcessingProducer } from '../queue/video-processing.producer';
@@ -64,8 +66,9 @@ describe('VideosService', () => {
     completeMultipartUpload: jest.Mock;
     headObject: jest.Mock;
     deletePrefix: jest.Mock;
+    presignGet: jest.Mock;
   };
-  let producer: { enqueue: jest.Mock };
+  let producer: { enqueue: jest.Mock; removeFailedJob: jest.Mock };
 
   beforeEach(async () => {
     repository = {
@@ -89,8 +92,14 @@ describe('VideosService', () => {
       completeMultipartUpload: jest.fn().mockResolvedValue(undefined),
       headObject: jest.fn().mockResolvedValue({ size: 1024 }),
       deletePrefix: jest.fn().mockResolvedValue(undefined),
+      presignGet: jest.fn((key: string) =>
+        Promise.resolve(`https://storage/${key}`),
+      ),
     };
-    producer = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    producer = {
+      enqueue: jest.fn().mockResolvedValue(undefined),
+      removeFailedJob: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -328,6 +337,132 @@ describe('VideosService', () => {
 
       expect(storage.deletePrefix).not.toHaveBeenCalled();
       expect(producer.enqueue).toHaveBeenCalledWith('video-id');
+    });
+  });
+
+  describe('getOwned', () => {
+    it('should not expose the internal id', async () => {
+      repository.findOne.mockResolvedValue(
+        makeVideo({ status: VideoStatus.READY, original_filename: 'a.mp4' }),
+      );
+
+      const details = await service.getOwned(USER_ID, PUBLIC_ID);
+
+      expect(details).not.toHaveProperty('id');
+      expect(details).not.toHaveProperty('channel_id');
+      expect(details).not.toHaveProperty('upload_id');
+      expect(details).toMatchObject({
+        public_id: PUBLIC_ID,
+        status: VideoStatus.READY,
+      });
+    });
+  });
+
+  describe('getMediaUrls', () => {
+    it('should presign stream, thumbnail and an attachment download for a ready video', async () => {
+      repository.findOne.mockResolvedValue(
+        makeVideo({ status: VideoStatus.READY, original_filename: 'trip.mov' }),
+      );
+
+      const urls = await service.getMediaUrls(USER_ID, PUBLIC_ID);
+
+      expect(urls).toEqual({
+        streamUrl: 'https://storage/videos/video-id/processed.mp4',
+        thumbnailUrl: 'https://storage/videos/video-id/thumbnail.jpg',
+        downloadUrl: 'https://storage/videos/video-id/processed.mp4',
+        expiresIn: PRESIGN_TTL,
+      });
+      expect(storage.presignGet).toHaveBeenCalledWith(
+        'videos/video-id/processed.mp4',
+        { contentDisposition: 'attachment; filename="trip.mp4"' },
+      );
+    });
+
+    it.each([VideoStatus.DRAFT, VideoStatus.PROCESSING, VideoStatus.FAILED])(
+      'should reject a %s video as not ready',
+      async (status) => {
+        repository.findOne.mockResolvedValue(makeVideo({ status }));
+
+        await expect(
+          service.getMediaUrls(USER_ID, PUBLIC_ID),
+        ).rejects.toBeInstanceOf(VideoNotReadyException);
+        expect(storage.presignGet).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should reject a non-owner as not found', async () => {
+      repository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.getMediaUrls(USER_ID, PUBLIC_ID),
+      ).rejects.toBeInstanceOf(VideoNotFoundException);
+    });
+  });
+
+  describe('reprocess', () => {
+    const failed = (code: string) =>
+      makeVideo({
+        status: VideoStatus.FAILED,
+        upload_id: null,
+        processing_error_code: code,
+        processing_error_message: 'boom',
+        processing_failed_at: new Date(),
+      });
+
+    it('should clear the error, move the video to processing and enqueue it', async () => {
+      repository.findOne.mockResolvedValue(failed('TRANSCODE_FAILED'));
+
+      const video = await service.reprocess(USER_ID, PUBLIC_ID);
+
+      expect(producer.removeFailedJob).toHaveBeenCalledWith('video-id');
+      expect(repository.update).toHaveBeenCalledWith(
+        { id: 'video-id', status: VideoStatus.FAILED },
+        {
+          status: VideoStatus.PROCESSING,
+          processing_error_code: null,
+          processing_error_message: null,
+          processing_failed_at: null,
+        },
+      );
+      expect(producer.enqueue).toHaveBeenCalledWith('video-id');
+      expect(video).toMatchObject({
+        status: VideoStatus.PROCESSING,
+        processing_error_code: null,
+      });
+    });
+
+    it.each([VideoStatus.DRAFT, VideoStatus.PROCESSING, VideoStatus.READY])(
+      'should reject a %s video',
+      async (status) => {
+        repository.findOne.mockResolvedValue(makeVideo({ status }));
+
+        await expect(
+          service.reprocess(USER_ID, PUBLIC_ID),
+        ).rejects.toBeInstanceOf(VideoNotReprocessableException);
+        expect(producer.enqueue).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['UPLOAD_ABANDONED', 'FILE_TOO_LARGE'])(
+      'should reject a video that failed with %s, whose original is gone',
+      async (code) => {
+        repository.findOne.mockResolvedValue(failed(code));
+
+        await expect(
+          service.reprocess(USER_ID, PUBLIC_ID),
+        ).rejects.toBeInstanceOf(VideoNotReprocessableException);
+        expect(repository.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should not enqueue when a concurrent call already moved the video', async () => {
+      repository.findOne.mockResolvedValue(failed('TRANSCODE_FAILED'));
+      repository.update.mockResolvedValue({ affected: 0 });
+
+      await expect(
+        service.reprocess(USER_ID, PUBLIC_ID),
+      ).rejects.toBeInstanceOf(VideoNotReprocessableException);
+      expect(producer.enqueue).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 12/18 completed
+**SIs:** 13/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -123,9 +123,15 @@
   - **Probe failures are always permanent:** any ffprobe failure on the original (including a timeout) is `PROBE_FAILED` with no retry, as the plan states.
 
 ### SI-03.13 — VideosService: leitura, URLs de mídia e reprocesso
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 48 passing in this SI's suites (`videos.service.spec.ts`, `content-disposition.util.spec.ts`, `videos.service.integration-spec.ts` against real DB + MinIO + Redis); full suite 269 unit/integration + 67 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **`FILE_TOO_LARGE` is also not reprocessable:** the plan blocks only `UPLOAD_ABANDONED`, on the grounds that there is no original to reprocess. `complete` (SI-03.5) also deletes the original when it records `FILE_TOO_LARGE`, so reprocessing it would fail three times with `STORAGE_UNAVAILABLE`. Both codes are in `NON_REPROCESSABLE_ERROR_CODES` and raise `VIDEO_NOT_REPROCESSABLE`. The contract text in `phase-03-videos.md` (and the SI-03.16 spec) mention only `UPLOAD_ABANDONED`; flagged for review.
+  - **Download filename is sanitized:** `original_filename` is user input and goes into a response header. `attachmentDisposition` replaces the extension with `.mp4` and keeps a plain `filename="…"` when the name is safe ASCII, matching the contract. Otherwise it puts an ASCII fallback in `filename` (quotes, backslashes, control and non-ASCII characters replaced by `_`) and the real name in an RFC 5987 `filename*` (RFC 6266). A name with no usable base becomes `video.mp4`.
+  - **Public host and Range checked over the network:** the media tests boot a second testing module with the real storage config, so URLs are signed for `localhost:9000`, the public endpoint. Since that host is unreachable from inside the container, `getSigned` sends the request to the internal MinIO host with the signed `Host` header, which is what SigV4 verifies. This proves the real public URLs answer `206` with 1024 bytes for `Range: bytes=0-1023` and carry the `Content-Disposition`, without rewriting a signed URL.
+  - **`getOwned` returns a `Pick<Video, …>`:** the type lists only the contract fields, so the internal `id`, `channel_id` and `upload_id` cannot leak. Fields keep the entity's snake_case, which is the contract shape, so the SI-03.14 controller can return it as is.
+  - **Reprocess with a stale failed job:** `removeFailedJob` runs before the conditional `failed → processing` update. The integration test asserts the new job under `jobId = videoId`; the removal of an existing failed job is covered by the producer's integration test (SI-03.4). A concurrent reprocess that loses the conditional update raises `VIDEO_NOT_REPROCESSABLE` without enqueueing.
+  - **`UPLOAD_ABANDONED` added to `PROCESSING_ERROR_CODES`** now, since reprocess checks it. SI-03.17's sweeper writes it.
 
 ### SI-03.14 — Endpoint GET /videos/:publicId
 - **Status:** pending

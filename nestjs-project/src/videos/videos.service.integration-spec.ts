@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request, type IncomingHttpHeaders } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { getQueueToken } from '@nestjs/bullmq';
@@ -11,6 +15,8 @@ import {
   UploadCompletionFailedException,
   VideoNotFoundException,
   VideoNotInDraftException,
+  VideoNotReadyException,
+  VideoNotReprocessableException,
 } from '../common/exceptions/domain.exception';
 import queueConfig from '../config/queue.config';
 import storageConfig from '../config/storage.config';
@@ -27,6 +33,7 @@ import {
 import { User } from '../users/entities/user.entity';
 import { Video } from './entities/video.entity';
 import { VideoStatus } from './entities/video-status.enum';
+import { generatePublicId } from './public-id.util';
 import { VideosModule } from './videos.module';
 import { VideosService } from './videos.service';
 
@@ -211,4 +218,204 @@ describe('VideosService (integration)', () => {
       );
     });
   });
+
+  /** A row as the processor leaves it, inserted directly. */
+  async function seedVideo(
+    userId: string,
+    fields: Partial<Video>,
+  ): Promise<Video> {
+    const channel = await dataSource
+      .getRepository(Channel)
+      .findOneByOrFail({ user_id: userId });
+    const video = await videoRepository.save({
+      public_id: generatePublicId(),
+      channel_id: channel.id,
+      original_filename: 'Summer Trip.mov',
+      mime_type: 'video/quicktime',
+      declared_size: PART_BYTES,
+      ...fields,
+    });
+    createdVideoIds.push(video.id);
+    return video;
+  }
+
+  describe('getMediaUrls', () => {
+    let mediaModule: TestingModule;
+    let mediaService: VideosService;
+    let workDir: string;
+
+    // Real storage config, so URLs are signed for the public host.
+    beforeAll(async () => {
+      mediaModule = await Test.createTestingModule({
+        imports: [
+          ConfigModule.forRoot({
+            isGlobal: true,
+            load: [storageConfig, queueConfig],
+          }),
+          TypeOrmModule.forRoot(createTestDataSource(ALL_ENTITIES).options),
+          VideosModule,
+        ],
+      }).compile();
+      mediaService = mediaModule.get(VideosService);
+      workDir = await mkdtemp(join(tmpdir(), 'videos-media-'));
+    });
+
+    afterAll(async () => {
+      await rm(workDir, { recursive: true, force: true });
+      await mediaModule.close();
+    });
+
+    async function readyVideo(userId: string): Promise<Video> {
+      const video = await seedVideo(userId, { status: VideoStatus.READY });
+      const file = join(workDir, `${video.id}.bin`);
+      await writeFile(file, Buffer.alloc(4096, 3));
+      await storage.uploadFile(
+        videoStorageKeys.processed(video.id),
+        file,
+        'video/mp4',
+      );
+      await storage.uploadFile(
+        videoStorageKeys.thumbnail(video.id),
+        file,
+        'image/jpeg',
+      );
+      return video;
+    }
+
+    it('should sign three URLs for the public host', async () => {
+      const user = await createUserWithChannel();
+      const video = await readyVideo(user.id);
+
+      const urls = await mediaService.getMediaUrls(user.id, video.public_id);
+
+      const publicOrigin = new URL(storageConfig().publicEndpoint).origin;
+      for (const url of [urls.streamUrl, urls.thumbnailUrl, urls.downloadUrl]) {
+        expect(new URL(url).origin).toBe(publicOrigin);
+      }
+      expect(urls.expiresIn).toBe(storageConfig().presignTtlSeconds);
+    });
+
+    it('should serve a 1024-byte range from the stream URL', async () => {
+      const user = await createUserWithChannel();
+      const video = await readyVideo(user.id);
+      const { streamUrl } = await mediaService.getMediaUrls(
+        user.id,
+        video.public_id,
+      );
+
+      const res = await getSigned(streamUrl, { Range: 'bytes=0-1023' });
+
+      expect(res.status).toBe(206);
+      expect(res.body).toHaveLength(1024);
+    });
+
+    it('should serve the download URL as an attachment named after the upload', async () => {
+      const user = await createUserWithChannel();
+      const video = await readyVideo(user.id);
+      const { downloadUrl } = await mediaService.getMediaUrls(
+        user.id,
+        video.public_id,
+      );
+
+      const res = await getSigned(downloadUrl);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-disposition']).toBe(
+        'attachment; filename="Summer Trip.mp4"',
+      );
+    });
+
+    it('should throw VIDEO_NOT_READY for a video still processing', async () => {
+      const user = await createUserWithChannel();
+      const video = await seedVideo(user.id, {
+        status: VideoStatus.PROCESSING,
+      });
+
+      await expect(
+        mediaService.getMediaUrls(user.id, video.public_id),
+      ).rejects.toBeInstanceOf(VideoNotReadyException);
+    });
+  });
+
+  describe('reprocess', () => {
+    it('should move a failed video back to processing and re-enqueue it under the same jobId', async () => {
+      const user = await createUserWithChannel();
+      const video = await seedVideo(user.id, {
+        status: VideoStatus.FAILED,
+        processing_error_code: 'TRANSCODE_FAILED',
+        processing_error_message: 'ffmpeg exited with code 1',
+        processing_failed_at: new Date(),
+      });
+
+      await service.reprocess(user.id, video.public_id);
+
+      const stored = await videoRepository.findOneByOrFail({ id: video.id });
+      expect(stored).toMatchObject({
+        status: VideoStatus.PROCESSING,
+        processing_error_code: null,
+        processing_error_message: null,
+        processing_failed_at: null,
+      });
+      expect((await queue.getJob(video.id))?.data).toEqual({
+        videoId: video.id,
+      });
+    });
+
+    it('should throw VIDEO_NOT_REPROCESSABLE for an abandoned upload', async () => {
+      const user = await createUserWithChannel();
+      const video = await seedVideo(user.id, {
+        status: VideoStatus.FAILED,
+        processing_error_code: 'UPLOAD_ABANDONED',
+        processing_failed_at: new Date(),
+      });
+
+      await expect(
+        service.reprocess(user.id, video.public_id),
+      ).rejects.toBeInstanceOf(VideoNotReprocessableException);
+      expect(await queue.getJob(video.id)).toBeUndefined();
+    });
+  });
 });
+
+interface SignedResponse {
+  status: number;
+  headers: IncomingHttpHeaders;
+  body: Buffer;
+}
+
+/**
+ * GETs a URL signed for the public host. The public host is unreachable from
+ * inside the container, so the request goes to the internal host while
+ * sending the signed `Host` header, which is what SigV4 verifies.
+ */
+function getSigned(
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<SignedResponse> {
+  const signed = new URL(url);
+  const internal = new URL(storageConfig().endpoint);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        hostname: internal.hostname,
+        port: internal.port,
+        path: `${signed.pathname}${signed.search}`,
+        headers: { ...headers, Host: signed.host },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          }),
+        );
+        res.on('error', reject);
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
