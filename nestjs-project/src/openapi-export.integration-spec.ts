@@ -110,6 +110,29 @@ describe('exportSpec (integration)', () => {
     }
   });
 
+  it('includes every video endpoint, each requiring the access token', () => {
+    const paths = document.paths as Record<
+      string,
+      Record<string, Record<string, unknown>>
+    >;
+    const videoOperations = [
+      { path: '/videos', method: 'post' },
+      { path: '/videos/{publicId}', method: 'get' },
+      { path: '/videos/{publicId}/upload/parts', method: 'post' },
+      { path: '/videos/{publicId}/upload/parts', method: 'get' },
+      { path: '/videos/{publicId}/upload/complete', method: 'post' },
+      { path: '/videos/{publicId}/media', method: 'get' },
+      { path: '/videos/{publicId}/reprocess', method: 'post' },
+    ];
+
+    for (const { path, method } of videoOperations) {
+      const operation = paths[path]?.[method];
+      expect(operation).toBeDefined();
+      const security = operation?.security as Array<Record<string, unknown>>;
+      expect(security.some((req) => 'access-token' in req)).toBe(true);
+    }
+  });
+
   it('all auth endpoints have a non-empty summary', () => {
     const paths = document.paths as Record<
       string,

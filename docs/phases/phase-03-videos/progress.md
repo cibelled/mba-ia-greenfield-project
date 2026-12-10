@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
-**Status:** in_progress
-**SIs:** 17/18 completed
+**Status:** completed
+**SIs:** 18/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -167,6 +167,11 @@
   - **Scheduler cleanup in tests:** both suites that initialize the `WorkerModule` (sweeper and processor integration) remove the scheduler in `afterAll`. A `video-worker` started later registers it again.
 
 ### SI-03.18 — Contrato OpenAPI, sincronização do frontend e exceção de mídia no BFF
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** backend: `openapi-export.integration-spec.ts` (10, with a new test for all 7 video operations, each requiring `access-token`) and `swagger.e2e-spec.ts` (6, `/api/docs-json` exposes `/videos` and `/videos/{publicId}/media`). Full suite 279 unit/integration + 79 e2e passing; tsc ok; lint ok. Frontend: `tsc --noEmit` exit 0; `npm run lint` exit 0 (1 warning in the signup form, which this SI does not touch); Vitest 17 files / 67 tests passing with `--no-file-parallelism` (exit 0).
+- **Observations:**
+  - **Freshness check run locally:** `bash scripts/sync-openapi.sh` → `npm run openapi:types` → `git diff --exit-code` on `nestjs-project/openapi.json` and `next-frontend/lib/api/types.gen.ts` exits 0, and both `openapi.json` copies have the same hash. The CI workflow `.github/workflows/openapi-freshness.yml` that `next-frontend/CLAUDE.md` cites does not exist on any branch. The `task-next-frontend-openapi-typing` progress says it was created, but it was never committed. Restoring it is a separate task.
+  - **`next-frontend/openapi.json` is git-ignored:** the plan says to commit it, and `next-frontend/CLAUDE.md` calls it the "committed local copy". However, `next-frontend/.gitignore` ignores `openapi.json`, a line added on purpose in commit `5d6949f` (the one that introduced the OpenAPI typing). That rule was left alone: the synced copy is identical locally, but only `types.gen.ts` and `nestjs-project/openapi.json` are committed. Flagged for the user to decide.
+  - **Frontend dependencies installed:** `next-frontend/node_modules` was missing, so `openapi-typescript` was not found. `npm ci` was run in the `next-frontend` container, which follows the lockfile (no `package-lock.json` change) and writes `node_modules` to the git-ignored bind mount. `npm ci` reported audit advisories; they were not acted on.
+  - **Vitest worker startup on the bind mount:** in two parallel runs, all test files that started passed (16/16 with 64 tests, then 14 files with 55 tests), but some fork workers failed to start ("Failed to start forks worker"), so Vitest exited 1. This is pool startup latency on the Windows bind mount, not a test failure: the serial run (`--no-file-parallelism`) passes all 17 files and 67 tests with exit 0.
+  - **CLAUDE.md exception wording:** the "TBD" line was replaced by a section stating that only media bytes go browser ↔ storage through presigned URLs (part `PUT`s; `GET`s of stream/thumbnail/download). The presigned URLs themselves and every API call stay behind `app/api/**` Route Handlers, and no client-exposed backend URL is added. `.claude/rules/next-frontend-bff-api.md` ("No upstream calls from the browser") refers to the NestJS API and does not conflict, so it was not changed.
