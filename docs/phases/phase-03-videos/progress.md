@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 7/18 completed
+**SIs:** 8/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -68,9 +68,11 @@
   - **Video e2e helpers:** `test/helpers/videos.ts` holds `initiateDraft` (creates a draft through `POST /videos`) and `abortOpenUploads`; `videos-initiate.e2e-spec.ts` now uses the shared `abortOpenUploads` instead of its local copy.
 
 ### SI-03.8 — Endpoint GET /videos/:publicId/upload/parts
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 3 passing (`test/videos-upload-parts-list.e2e-spec.ts`, scenarios 1.1–1.3 of `specs/videos-upload-parts-list.plan.md`); full suite 196 unit/integration + 63 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Reachable storage in e2e:** specs that PUT to presigned URLs themselves boot the app with `createE2eApp({ reachableStorage: true })`, which presigns against the internal MinIO host. The public endpoint is unreachable from inside the container, and a signed URL's host cannot be rewritten afterwards because SigV4 signs it. The presign spec still boots without the option, so it keeps asserting the public host.
+  - **`uploadPart` helper:** added to `test/helpers/videos.ts`; it presigns one part through the API and PUTs the bytes as the browser would, returning the storage ETag. The complete spec (SI-03.9) reuses it.
 
 ### SI-03.9 — Endpoint POST /videos/:publicId/upload/complete
 - **Status:** pending

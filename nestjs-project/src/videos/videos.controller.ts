@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -141,6 +142,59 @@ export class VideosController {
     return {
       parts: parts.map((p) => ({ part_number: p.partNumber, url: p.url })),
       expires_in: expiresIn,
+    };
+  }
+
+  @Get(':publicId/upload/parts')
+  @ApiOperation({
+    summary: 'List uploaded parts',
+    description:
+      'Lists the parts already stored for a draft video, so an interrupted upload can resume by sending only the missing parts.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Parts already stored',
+    schema: {
+      properties: {
+        parts: {
+          type: 'array',
+          items: {
+            properties: {
+              part_number: { type: 'integer', example: 1 },
+              etag: { type: 'string' },
+              size: { type: 'integer', example: 67108864 },
+            },
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video is no longer a draft',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async listParts(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<{ parts: { part_number: number; etag: string; size: number }[] }> {
+    const parts = await this.videosService.listParts(user.sub, publicId);
+    return {
+      parts: parts.map((p) => ({
+        part_number: p.partNumber,
+        etag: p.etag,
+        size: p.size,
+      })),
     };
   }
 }

@@ -33,6 +33,33 @@ export async function initiateDraft(
 }
 
 /**
+ * Presigns one part through the API and PUTs `bytes` to it, as the browser
+ * would; returns the ETag storage answered with.
+ */
+export async function uploadPart(
+  app: INestApplication<App>,
+  token: string,
+  publicId: string,
+  partNumber: number,
+  bytes: number,
+): Promise<string> {
+  const res = await request(app.getHttpServer())
+    .post(`/videos/${publicId}/upload/parts`)
+    .set('Authorization', `Bearer ${token}`)
+    .send({ part_numbers: [partNumber] })
+    .expect(200);
+  const { parts } = res.body as { parts: { url: string }[] };
+  const put = await fetch(parts[0].url, {
+    method: 'PUT',
+    body: new Uint8Array(Buffer.alloc(bytes, partNumber)),
+  });
+  expect(put.status).toBe(200);
+  const etag = put.headers.get('etag');
+  expect(etag).toBeTruthy();
+  return etag!;
+}
+
+/**
  * Aborts the multipart uploads still open for draft rows, so wiping the
  * tables does not leave pending uploads behind in MinIO.
  */

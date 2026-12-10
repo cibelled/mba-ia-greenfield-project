@@ -4,15 +4,32 @@ import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
+import storageConfig from '../../src/config/storage.config';
 import { DomainExceptionFilter } from '../../src/common/filters/domain-exception.filter';
 import { ValidationExceptionFilter } from '../../src/common/filters/validation-exception.filter';
 import { MailService } from '../../src/mail/mail.service';
 
+interface E2eAppOptions {
+  /**
+   * Presign against the internal storage host. The public endpoint is not
+   * reachable from inside the container, so specs that PUT/GET presigned URLs
+   * themselves need this; specs asserting the public host must not use it.
+   */
+  reachableStorage?: boolean;
+}
+
 /** Boots AppModule with the globals `main.ts` applies. */
-export async function createE2eApp(): Promise<INestApplication<App>> {
-  const moduleFixture = await Test.createTestingModule({
-    imports: [AppModule],
-  }).compile();
+export async function createE2eApp(
+  options: E2eAppOptions = {},
+): Promise<INestApplication<App>> {
+  let builder = Test.createTestingModule({ imports: [AppModule] });
+  if (options.reachableStorage) {
+    const config = storageConfig();
+    builder = builder
+      .overrideProvider(storageConfig.KEY)
+      .useValue({ ...config, publicEndpoint: config.endpoint });
+  }
+  const moduleFixture = await builder.compile();
 
   const app = moduleFixture.createNestApplication<INestApplication<App>>();
   app.useGlobalPipes(
