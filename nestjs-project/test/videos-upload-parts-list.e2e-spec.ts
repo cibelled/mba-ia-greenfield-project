@@ -9,7 +9,7 @@ import {
   registerConfirmAndLogin,
 } from './helpers/e2e-app';
 import {
-  abortOpenUploads,
+  cleanVideoStorage,
   initiateDraft,
   uploadPart,
   type InitiatedDraft,
@@ -35,7 +35,7 @@ describe('GET /videos/:publicId/upload/parts (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     clearThrottler(app);
     ownerToken = await registerConfirmAndLogin(app, 'owner@example.com');
@@ -44,7 +44,7 @@ describe('GET /videos/:publicId/upload/parts (e2e)', () => {
   });
 
   afterAll(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     await app.close();
   });

@@ -17,6 +17,7 @@ import {
 import type { JwtPayload } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ApiErrorEnvelope } from '../common/openapi/api-error-envelope.dto';
+import { CompleteUploadDto } from './dto/complete-upload.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
 import { PresignPartsDto } from './dto/presign-parts.dto';
 import { VideoStatus } from './entities/video-status.enum';
@@ -196,5 +197,66 @@ export class VideosController {
         size: p.size,
       })),
     };
+  }
+
+  @Post(':publicId/upload/complete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Complete a video upload',
+    description:
+      'Closes the multipart upload with the uploaded parts, checks the stored size and starts processing; the video moves to processing.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Upload completed and processing enqueued',
+    schema: {
+      properties: {
+        public_id: { type: 'string', example: 'AbCdEfGhIjK' },
+        status: { type: 'string', enum: [VideoStatus.PROCESSING] },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation failed',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video is no longer a draft (upload already completed)',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 413,
+    description: 'Stored file exceeds 10 GiB; the video is marked failed',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 422,
+    description:
+      'Storage rejected the part list (missing part or wrong ETag); the video stays a draft',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async complete(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+    @Body() dto: CompleteUploadDto,
+  ): Promise<{ public_id: string; status: VideoStatus }> {
+    const video = await this.videosService.complete(
+      user.sub,
+      publicId,
+      dto.parts.map((p) => ({ partNumber: p.part_number, etag: p.etag })),
+    );
+    return { public_id: video.public_id, status: video.status };
   }
 }

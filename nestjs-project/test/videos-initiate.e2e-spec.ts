@@ -10,7 +10,7 @@ import {
   createE2eApp,
   registerConfirmAndLogin,
 } from './helpers/e2e-app';
-import { abortOpenUploads } from './helpers/videos';
+import { cleanVideoStorage } from './helpers/videos';
 
 interface InitiateBody {
   public_id: string;
@@ -40,14 +40,14 @@ describe('POST /videos (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     clearThrottler(app);
     token = await registerConfirmAndLogin(app, 'uploader@example.com');
   });
 
   afterAll(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     await app.close();
   });

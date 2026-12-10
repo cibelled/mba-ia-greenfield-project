@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 8/18 completed
+**SIs:** 9/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -75,9 +75,12 @@
   - **`uploadPart` helper:** added to `test/helpers/videos.ts`; it presigns one part through the API and PUTs the bytes as the browser would, returning the storage ETag. The complete spec (SI-03.9) reuses it.
 
 ### SI-03.9 — Endpoint POST /videos/:publicId/upload/complete
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-upload-complete.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-upload-complete.plan.md`); full suite 196 unit/integration + 67 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Storage cleanup helper:** `abortOpenUploads` became `cleanVideoStorage`, which also deletes the objects of every video row (`deletePrefix`), since completed uploads now leave `videos/{id}/original` in MinIO. The three earlier video e2e specs use the new name.
+  - **Queue isolation:** the spec obliterates the `video-processing` queue before each test and after the suite. No worker consumes it yet (SI-03.11), so enqueued jobs stay `waiting`, which is what the single-job assertions read. Once the `video-worker` container exists, a running worker could consume these jobs during the e2e run; revisit when SI-03.11 lands.
+  - **Swagger:** the handler also documents 413 (`FILE_TOO_LARGE`) and 422 (`UPLOAD_COMPLETION_FAILED`). 413 has no e2e scenario, since a 10 GiB object cannot be uploaded in a test; the unit test of `VideosService.complete` covers it.
 
 ### SI-03.10 — FfmpegService (wrapper tipado de ffprobe/ffmpeg)
 - **Status:** pending

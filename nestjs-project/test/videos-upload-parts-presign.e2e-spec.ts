@@ -12,7 +12,7 @@ import {
   registerConfirmAndLogin,
 } from './helpers/e2e-app';
 import {
-  abortOpenUploads,
+  cleanVideoStorage,
   initiateDraft,
   type InitiatedDraft,
 } from './helpers/videos';
@@ -38,7 +38,7 @@ describe('POST /videos/:publicId/upload/parts (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     clearThrottler(app);
     ownerToken = await registerConfirmAndLogin(app, 'owner@example.com');
@@ -48,7 +48,7 @@ describe('POST /videos/:publicId/upload/parts (e2e)', () => {
   });
 
   afterAll(async () => {
-    await abortOpenUploads(app);
+    await cleanVideoStorage(app);
     await cleanAllTables(dataSource);
     await app.close();
   });
