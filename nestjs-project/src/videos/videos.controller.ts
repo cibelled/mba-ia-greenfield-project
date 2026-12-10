@@ -21,7 +21,7 @@ import { CompleteUploadDto } from './dto/complete-upload.dto';
 import { InitiateUploadDto } from './dto/initiate-upload.dto';
 import { PresignPartsDto } from './dto/presign-parts.dto';
 import { VideoStatus } from './entities/video-status.enum';
-import { VideosService } from './videos.service';
+import { VideosService, type VideoDetails } from './videos.service';
 
 @ApiTags('videos')
 @ApiBearerAuth('access-token')
@@ -258,5 +258,57 @@ export class VideosController {
       dto.parts.map((p) => ({ partNumber: p.part_number, etag: p.etag })),
     );
     return { public_id: video.public_id, status: video.status };
+  }
+
+  @Get(':publicId')
+  @ApiOperation({
+    summary: 'Get a video',
+    description:
+      "Returns the video's place in the status cycle (draft → processing → ready | failed) and, once processed, the extracted metadata; a failed video carries its processing error. Only the owner may read it.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Video status and metadata',
+    schema: {
+      properties: {
+        public_id: { type: 'string', example: 'AbCdEfGhIjK' },
+        status: { type: 'string', enum: Object.values(VideoStatus) },
+        original_filename: { type: 'string', example: 'holiday.mov' },
+        duration: { type: 'number', nullable: true, example: 3.04 },
+        width: { type: 'integer', nullable: true, example: 1280 },
+        height: { type: 'integer', nullable: true, example: 720 },
+        video_codec: { type: 'string', nullable: true, example: 'h264' },
+        audio_codec: { type: 'string', nullable: true, example: 'aac' },
+        file_size: { type: 'integer', nullable: true, example: 123456 },
+        container: {
+          type: 'string',
+          nullable: true,
+          example: 'mov,mp4,m4a,3gp,3g2,mj2',
+        },
+        processing_error_code: {
+          type: 'string',
+          nullable: true,
+          example: 'NO_VIDEO_STREAM',
+        },
+        processing_error_message: { type: 'string', nullable: true },
+        created_at: { type: 'string', format: 'date-time' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async getOne(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<VideoDetails> {
+    return this.videosService.getOwned(user.sub, publicId);
   }
 }

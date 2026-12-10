@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 13/18 completed
+**SIs:** 14/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -134,9 +134,12 @@
   - **`UPLOAD_ABANDONED` added to `PROCESSING_ERROR_CODES`** now, since reprocess checks it. SI-03.17's sweeper writes it.
 
 ### SI-03.14 — Endpoint GET /videos/:publicId
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-get.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-get.plan.md`); full suite 269 unit/integration + 71 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **No mapping in the controller:** the handler returns `VideosService.getOwned`'s `VideoDetails` as is. Its fields are already the contract's snake_case, and the type excludes `id`, `channel_id` and `upload_id`. `created_at` is serialized as ISO-8601 by `JSON.stringify`.
+  - **Swagger:** the 200 schema marks every metadata and error field `nullable` and lists all four statuses. 401 and 404 use the shared envelope.
+  - **Arranged states:** `ready` and `failed` videos are inserted directly through the `Video` repository, as the spec states, because the processing pipeline is covered by the `VideoProcessor` integration test.
 
 ### SI-03.15 — Endpoint GET /videos/:publicId/media
 - **Status:** pending
