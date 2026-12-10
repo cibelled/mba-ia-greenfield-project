@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 9/18 completed
+**SIs:** 10/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -83,9 +83,17 @@
   - **Swagger:** the handler also documents 413 (`FILE_TOO_LARGE`) and 422 (`UPLOAD_COMPLETION_FAILED`). 413 has no e2e scenario, since a 10 GiB object cannot be uploaded in a test; the unit test of `VideosService.complete` covers it.
 
 ### SI-03.10 — FfmpegService (wrapper tipado de ffprobe/ffmpeg)
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 26 passing (`process-runner.spec.ts`, `ffmpeg.service.spec.ts`, `ffmpeg.service.integration-spec.ts` with the real binaries on clips generated at runtime by `ffmpeg -f lavfi`); full suite 222 unit/integration + 67 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **ffmpeg in the image:** `Dockerfile.dev` installs Debian's `ffmpeg` package, which is 5.1 (the `node:25.6.0-slim` base is Debian 12) and includes `libx264`, `libvpx-vp9`, `libopus` and the native `aac` encoder. The `nestjs-api` image was rebuilt and the container recreated; `node_modules` lives in the bind mount, so nothing was lost.
+  - **Where the exit-code test lives:** `ProcessRunner` is an injectable provider, so `FfmpegService`'s unit test mocks the runner, and the spawn-mocked tests (exit code ≠ 0, timeout with `SIGKILL`, `ENOENT` at spawn) are in `process-runner.spec.ts` instead of `ffmpeg.service.spec.ts` as the plan's table lists.
+  - **`MediaModule` not created yet:** SI-03.11 creates it (the plan names it there, imported by `WorkerModule`). Until then the tests wire `FfmpegService` and `ProcessRunner` directly in the testing module.
+  - **Remux rule:** remux (`-c copy`) applies when `format_name` lists `mp4` (QuickTime `.mov` reports the same list), the video is `h264`, and the audio is `aac` or absent. Everything else is transcoded with `libx264 -preset veryfast -crf 23 -pix_fmt yuv420p` (dimensions rounded down to even) and AAC 128k. Only the first video stream and the first audio stream (if any) are mapped, because the MP4 muxer may reject subtitle, data or timecode tracks.
+  - **Probe details:** cover art in audio files (`disposition.attached_pic`) does not count as a video stream. `duration` falls back to the video stream's duration when the format reports none. Output with no `format_name` throws, which SI-03.12 maps to `PROBE_FAILED`.
+  - **"Without re-encoding" proof:** the integration test compares an MD5 of the copied video packets before and after the remux, and checks the top-level box order (`moov` after `mdat` in the source, before it in the output).
+  - **Thumbnail:** it is always scaled to 1280 px wide (`scale=1280:-2`), so smaller sources are upscaled, per the policy in TD-10. Because ffmpeg exits 0 when the seek lands past the last frame, the service checks that the output file exists and is non-empty.
+  - **Timeouts:** probe 60 s, thumbnail 2 min, normalize 4 h (`MEDIA_TIMEOUTS_MS`). Only the last 16 KB of stderr are kept.
 
 ### SI-03.11 — Infra: entrypoint e container do video-worker
 - **Status:** pending
