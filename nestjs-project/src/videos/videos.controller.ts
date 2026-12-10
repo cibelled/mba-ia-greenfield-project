@@ -362,4 +362,45 @@ export class VideosController {
       expires_in: urls.expiresIn,
     };
   }
+
+  @Post(':publicId/reprocess')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Reprocess a failed video',
+    description:
+      'Sends a video that failed during processing back to the processing queue, clearing the stored error. Videos whose original no longer exists (abandoned upload, file over the size cap) cannot be reprocessed. Only the owner may request it.',
+  })
+  @ApiResponse({
+    status: 202,
+    description: 'Processing enqueued again',
+    schema: {
+      properties: {
+        public_id: { type: 'string', example: 'AbCdEfGhIjK' },
+        status: { type: 'string', enum: [VideoStatus.PROCESSING] },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description:
+      'Video is not failed, or its original is gone (UPLOAD_ABANDONED, FILE_TOO_LARGE)',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async reprocess(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<{ public_id: string; status: VideoStatus }> {
+    const video = await this.videosService.reprocess(user.sub, publicId);
+    return { public_id: video.public_id, status: video.status };
+  }
 }

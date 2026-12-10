@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 15/18 completed
+**SIs:** 16/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -149,9 +149,11 @@
   - **Shared test helpers:** `getSigned` moved from `videos.service.integration-spec.ts` (SI-03.13) to `src/test/signed-request.ts`, so the integration and e2e suites share it. Row arrangement for worker-only states moved from `videos-get.e2e-spec.ts` to `arrangeVideo` in `test/helpers/videos.ts`, now used by both GET specs. Behavior unchanged; both suites still pass.
 
 ### SI-03.16 — Endpoint POST /videos/:publicId/reprocess
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-reprocess.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-reprocess.plan.md`); full suite 269 unit/integration + 79 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Swagger 409 names both non-reprocessable codes:** the 409 description lists `UPLOAD_ABANDONED` and `FILE_TOO_LARGE`, following the SI-03.13 decision that a `FILE_TOO_LARGE` video has no original to reprocess. The spec has no `FILE_TOO_LARGE` e2e scenario; the unit tests of `VideosService.reprocess` cover it.
+  - **Queue isolation:** like the complete spec, this spec obliterates `video-processing` before each test and after the suite, so the single-job assertion holds. The `video-worker` container must be stopped while the suites run (profile `worker`, SI-03.11).
 
 ### SI-03.17 — Sweeper de uploads abandonados
 - **Status:** pending
