@@ -1,19 +1,19 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { DataSource, Repository } from 'typeorm';
-import { Channel } from '../src/channels/entities/channel.entity';
+import { DataSource } from 'typeorm';
 import { cleanAllTables } from '../src/test/create-test-data-source';
-import { User } from '../src/users/entities/user.entity';
-import { Video } from '../src/videos/entities/video.entity';
 import { VideoStatus } from '../src/videos/entities/video-status.enum';
-import { generatePublicId } from '../src/videos/public-id.util';
 import {
   clearThrottler,
   createE2eApp,
   registerConfirmAndLogin,
 } from './helpers/e2e-app';
-import { cleanVideoStorage, initiateDraft } from './helpers/videos';
+import {
+  arrangeVideo,
+  cleanVideoStorage,
+  initiateDraft,
+} from './helpers/videos';
 
 const OWNER_EMAIL = 'owner@example.com';
 
@@ -32,14 +32,12 @@ const METADATA_FIELDS = [
 describe('GET /videos/:publicId (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
-  let videoRepository: Repository<Video>;
   let ownerToken: string;
   let strangerToken: string;
 
   beforeAll(async () => {
     app = await createE2eApp();
     dataSource = app.get(DataSource);
-    videoRepository = dataSource.getRepository(Video);
   });
 
   beforeEach(async () => {
@@ -55,24 +53,6 @@ describe('GET /videos/:publicId (e2e)', () => {
     await cleanAllTables(dataSource);
     await app.close();
   });
-
-  /** A row in a post-processing state, inserted directly for the owner. */
-  async function arrangeOwnerVideo(fields: Partial<Video>): Promise<Video> {
-    const owner = await dataSource
-      .getRepository(User)
-      .findOneByOrFail({ email: OWNER_EMAIL });
-    const channel = await dataSource
-      .getRepository(Channel)
-      .findOneByOrFail({ user_id: owner.id });
-    return videoRepository.save({
-      public_id: generatePublicId(),
-      channel_id: channel.id,
-      original_filename: 'holiday.mov',
-      mime_type: 'video/quicktime',
-      declared_size: 123456,
-      ...fields,
-    });
-  }
 
   function getVideo(token: string, publicId: string): request.Test {
     return request(app.getHttpServer())
@@ -107,7 +87,7 @@ describe('GET /videos/:publicId (e2e)', () => {
       file_size: 123456,
       container: 'mov,mp4,m4a,3gp,3g2,mj2',
     };
-    const video = await arrangeOwnerVideo({
+    const video = await arrangeVideo(app, OWNER_EMAIL, {
       status: VideoStatus.READY,
       ...metadata,
     });
@@ -118,7 +98,7 @@ describe('GET /videos/:publicId (e2e)', () => {
   });
 
   it('failed-video-exposes-error', async () => {
-    const video = await arrangeOwnerVideo({
+    const video = await arrangeVideo(app, OWNER_EMAIL, {
       status: VideoStatus.FAILED,
       processing_error_code: 'NO_VIDEO_STREAM',
       processing_error_message: 'The uploaded file has no video stream',
@@ -135,7 +115,9 @@ describe('GET /videos/:publicId (e2e)', () => {
   });
 
   it('non-owner-gets-not-found-and-no-internal-id', async () => {
-    const video = await arrangeOwnerVideo({ status: VideoStatus.READY });
+    const video = await arrangeVideo(app, OWNER_EMAIL, {
+      status: VideoStatus.READY,
+    });
 
     const strangerRes = await getVideo(strangerToken, video.public_id).expect(
       404,

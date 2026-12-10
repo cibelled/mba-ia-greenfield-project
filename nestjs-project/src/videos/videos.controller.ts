@@ -311,4 +311,55 @@ export class VideosController {
   ): Promise<VideoDetails> {
     return this.videosService.getOwned(user.sub, publicId);
   }
+
+  @Get(':publicId/media')
+  @ApiOperation({
+    summary: 'Get media URLs',
+    description:
+      'Returns short-lived presigned URLs, served directly by storage, for streaming the processed MP4 (supports HTTP Range), its thumbnail and a download as an attachment. Only for the owner of a ready video.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Presigned media URLs',
+    schema: {
+      properties: {
+        stream_url: { type: 'string', format: 'uri' },
+        thumbnail_url: { type: 'string', format: 'uri' },
+        download_url: { type: 'string', format: 'uri' },
+        expires_in: { type: 'integer', example: 3600 },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Missing or invalid access token',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Video not found or not owned by the caller',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Video has not finished processing',
+    schema: { $ref: getSchemaPath(ApiErrorEnvelope) },
+  })
+  async getMedia(
+    @CurrentUser() user: JwtPayload,
+    @Param('publicId') publicId: string,
+  ): Promise<{
+    stream_url: string;
+    thumbnail_url: string;
+    download_url: string;
+    expires_in: number;
+  }> {
+    const urls = await this.videosService.getMediaUrls(user.sub, publicId);
+    return {
+      stream_url: urls.streamUrl,
+      thumbnail_url: urls.thumbnailUrl,
+      download_url: urls.downloadUrl,
+      expires_in: urls.expiresIn,
+    };
+  }
 }

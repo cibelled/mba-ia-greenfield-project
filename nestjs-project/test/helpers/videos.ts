@@ -2,9 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import { Channel } from '../../src/channels/entities/channel.entity';
 import { StorageService } from '../../src/storage/storage.service';
 import { videoStorageKeys } from '../../src/storage/video-storage-keys';
+import { User } from '../../src/users/entities/user.entity';
 import { Video } from '../../src/videos/entities/video.entity';
+import { generatePublicId } from '../../src/videos/public-id.util';
 
 export interface InitiatedDraft {
   public_id: string;
@@ -57,6 +60,30 @@ export async function uploadPart(
   const etag = put.headers.get('etag');
   expect(etag).toBeTruthy();
   return etag!;
+}
+
+/**
+ * Inserts a video row for the user with `email`, for states the HTTP flow
+ * only reaches through the worker (`processing`, `ready`, `failed`).
+ */
+export async function arrangeVideo(
+  app: INestApplication<App>,
+  email: string,
+  fields: Partial<Video>,
+): Promise<Video> {
+  const dataSource = app.get(DataSource);
+  const user = await dataSource.getRepository(User).findOneByOrFail({ email });
+  const channel = await dataSource
+    .getRepository(Channel)
+    .findOneByOrFail({ user_id: user.id });
+  return dataSource.getRepository(Video).save({
+    public_id: generatePublicId(),
+    channel_id: channel.id,
+    original_filename: 'holiday.mov',
+    mime_type: 'video/quicktime',
+    declared_size: 123456,
+    ...fields,
+  });
 }
 
 /**

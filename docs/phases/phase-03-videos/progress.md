@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 14/18 completed
+**SIs:** 15/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -142,9 +142,11 @@
   - **Arranged states:** `ready` and `failed` videos are inserted directly through the `Video` repository, as the spec states, because the processing pipeline is covered by the `VideoProcessor` integration test.
 
 ### SI-03.15 — Endpoint GET /videos/:publicId/media
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 4 passing (`test/videos-media.e2e-spec.ts`, scenarios 1.1–1.4 of `specs/videos-media.plan.md`); full suite 269 unit/integration + 75 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Real requests on the public URLs:** the spec boots without `reachableStorage`, so URLs are signed for `STORAGE_PUBLIC_ENDPOINT` (checked with `startsWith`). The `206`/10 bytes on `Range: bytes=0-9` and the `Content-Disposition: attachment; filename="….mp4"` are verified with `getSigned`, which sends the request to the internal MinIO host with the signed `Host` header.
+  - **Shared test helpers:** `getSigned` moved from `videos.service.integration-spec.ts` (SI-03.13) to `src/test/signed-request.ts`, so the integration and e2e suites share it. Row arrangement for worker-only states moved from `videos-get.e2e-spec.ts` to `arrangeVideo` in `test/helpers/videos.ts`, now used by both GET specs. Behavior unchanged; both suites still pass.
 
 ### SI-03.16 — Endpoint POST /videos/:publicId/reprocess
 - **Status:** pending
