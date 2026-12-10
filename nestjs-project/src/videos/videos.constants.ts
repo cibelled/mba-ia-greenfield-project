@@ -20,7 +20,18 @@ export const PUBLIC_ID_MAX_ATTEMPTS = 5;
 /** Values persisted in `videos.processing_error_code` (videos/TD-12). */
 export const PROCESSING_ERROR_CODES = {
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
+  NO_VIDEO_STREAM: 'NO_VIDEO_STREAM',
+  PROBE_FAILED: 'PROBE_FAILED',
+  TRANSCODE_FAILED: 'TRANSCODE_FAILED',
+  THUMBNAIL_FAILED: 'THUMBNAIL_FAILED',
+  STORAGE_UNAVAILABLE: 'STORAGE_UNAVAILABLE',
+  // Not in the Error Catalog: a worker failure outside the classified steps
+  // (e.g. the final database update, or a job stalled too many times).
+  PROCESSING_FAILED: 'PROCESSING_FAILED',
 } as const;
+
+export type ProcessingErrorCode =
+  (typeof PROCESSING_ERROR_CODES)[keyof typeof PROCESSING_ERROR_CODES];
 
 /**
  * S3 error names returned when CompleteMultipartUpload rejects the part list

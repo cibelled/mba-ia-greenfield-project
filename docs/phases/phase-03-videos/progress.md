@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 11/18 completed
+**SIs:** 12/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -110,9 +110,17 @@
   - **Second image:** `video-worker` has its own `build` with the same `Dockerfile.dev`, so Compose builds a second image from cached layers (`nestjs-project-video-worker`).
 
 ### SI-03.12 — VideoProcessor: pipeline de processamento e tratamento de falhas
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 19 passing (`video.processor.spec.ts`; `video.processor.integration-spec.ts` against real DB + MinIO + Redis + ffmpeg, with the `WorkerModule` initialized so a real BullMQ worker consumes the queue); full suite 243 unit/integration + 67 e2e passing; tsc ok; eslint ok
+- **Observations:**
+  - **Final-failure rule checked in the installed bullmq:** `Job.moveToFailed` increments `attemptsMade` before the worker emits `failed`, so `attemptsMade >= opts.attempts` identifies the last attempt. `shouldRetryJob` treats any `instanceof UnrecoverableError` as permanent, so the `UnrecoverableVideoProcessingError` subclass (which carries the code) skips retries.
+  - **Error classes carry the code:** each pipeline step is wrapped so its failure becomes a `VideoProcessingError` (retried) or an `UnrecoverableVideoProcessingError` (`PROBE_FAILED`, `NO_VIDEO_STREAM`) with the catalog code. The `failed` handler reads the code from the error object, which in-process workers receive unchanged.
+  - **`PROCESSING_FAILED` added to the codes:** it is not in the Error Catalog. It covers failures outside the classified steps, such as the final DB update failing or a job stalling past the limit, so `processing_error_code` is never left null on a `failed` row. The catalog in `phase-03-videos.md` was not edited; flagged for review.
+  - **No temporary paths in stored messages:** ffprobe errors quote the input path (`/tmp/video-…/original: Invalid data…`), and `processing_error_message` is exposed to the owner by the API. The worker's temporary directory is stripped from the message, which is one line of at most 500 characters with no stack.
+  - **Metadata comes from the processed file:** after `normalize`, the processor probes `processed.mp4` and persists its `duration`/`width`/`height`/codecs/`container`, with `file_size` from that file's size. The served file is what the API describes. For a transcoded upload, the original's codecs (e.g. `vp9`) would describe a file nobody receives.
+  - **Thumbnail from the processed file:** it is extracted from `processed.mp4`, which is H.264 with faststart, instead of from the original. The original is deleted from the temporary directory right after `normalize` to halve peak disk use for 10 GiB uploads.
+  - **Coverage split:** the 3-attempt transient failure (with the video staying `processing` on intermediate attempts) is unit-tested. In the integration test, the job options' 30 s/60 s backoff would add about 90 s. The integration test covers ready with metadata and both objects, a re-run on a `ready` video leaving the row and objects untouched, a corrupt file failing with `PROBE_FAILED`, and an audio-only file failing with `NO_VIDEO_STREAM`, the last two after exactly one attempt.
+  - **Probe failures are always permanent:** any ffprobe failure on the original (including a timeout) is `PROBE_FAILED` with no retry, as the plan states.
 
 ### SI-03.13 — VideosService: leitura, URLs de mídia e reprocesso
 - **Status:** pending

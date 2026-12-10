@@ -7,6 +7,7 @@ import queueConfig from './config/queue.config';
 import storageConfig from './config/storage.config';
 import { typeOrmRootModule } from './database/typeorm-root';
 import { MediaModule } from './media/media.module';
+import { VideoProcessor } from './media/video.processor';
 import { QueueModule } from './queue/queue.module';
 import { StorageModule } from './storage/storage.module';
 import { User } from './users/entities/user.entity';
@@ -25,6 +26,7 @@ import { Video } from './videos/entities/video.entity';
     QueueModule,
     MediaModule,
   ],
+  providers: [VideoProcessor],
 })
 export class WorkerModule implements OnApplicationShutdown {
   // Runs after every onModuleDestroy hook (queues, S3 clients, database pool).
