@@ -6,6 +6,13 @@ export const PROCESS_VIDEO_JOB = 'process-video';
 export const VIDEO_MAINTENANCE_QUEUE = 'video-maintenance';
 export const SWEEP_ABANDONED_UPLOADS_JOB = 'sweep-abandoned-uploads';
 
+// Hourly at minute 0 (videos/TD-02). A cron pattern, not `every`, so
+// registering the scheduler at worker startup does not run a sweep at once.
+export const SWEEP_ABANDONED_UPLOADS_PATTERN = '0 * * * *';
+
+/** Drafts handled per sweep; the rest wait for the next hourly run. */
+export const SWEEP_BATCH_SIZE = 500;
+
 export interface ProcessVideoJobData {
   videoId: string;
 }

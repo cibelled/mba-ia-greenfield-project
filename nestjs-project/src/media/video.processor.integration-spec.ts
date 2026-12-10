@@ -7,6 +7,8 @@ import type { Job, Queue } from 'bullmq';
 import { DataSource, Repository } from 'typeorm';
 import { Channel } from '../channels/entities/channel.entity';
 import {
+  SWEEP_ABANDONED_UPLOADS_JOB,
+  VIDEO_MAINTENANCE_QUEUE,
   VIDEO_PROCESSING_QUEUE,
   type ProcessVideoJobData,
 } from '../queue/queue.constants';
@@ -99,6 +101,10 @@ describe('VideoProcessor (integration)', () => {
       await storage.deletePrefix(videoStorageKeys.prefix(id));
     }
     await queue.obliterate({ force: true });
+    // init() also registered the sweeper's scheduler; leave Redis as found.
+    await moduleRef
+      .get<Queue>(getQueueToken(VIDEO_MAINTENANCE_QUEUE))
+      .removeJobScheduler(SWEEP_ABANDONED_UPLOADS_JOB);
     await cleanAllTables(dataSource);
     await rm(fixtureDir, { recursive: true, force: true });
     await moduleRef.close();

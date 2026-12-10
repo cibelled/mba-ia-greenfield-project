@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 16/18 completed
+**SIs:** 17/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -156,9 +156,15 @@
   - **Queue isolation:** like the complete spec, this spec obliterates `video-processing` before each test and after the suite, so the single-job assertion holds. The `video-worker` container must be stopped while the suites run (profile `worker`, SI-03.11).
 
 ### SI-03.17 — Sweeper de uploads abandonados
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 9 passing (`abandoned-upload.sweeper.spec.ts`; `abandoned-upload.sweeper.integration-spec.ts` against real DB + MinIO + Redis with the `WorkerModule` initialized); full suite 278 unit/integration + 79 e2e passing; tsc ok; eslint ok. Acceptance checked by hand: with `docker compose up -d video-worker`, Redis holds the `sweep-abandoned-uploads` scheduler in `video-maintenance` (pattern `0 * * * *`, next run at the next full hour). Before the worker started, there was none.
+- **Observations:**
+  - **Scheduler API (context7, bullmq v6):** `queue.upsertJobScheduler(id, { pattern }, { name })`, called in the sweeper's `onApplicationBootstrap`. The upsert keeps a single schedule across worker restarts. The legacy `repeat` job option is gone in v6.
+  - **Cron pattern instead of `every`:** an `every` scheduler produces its first job immediately, so every worker start, and every test that initializes the `WorkerModule`, would trigger a sweep. `0 * * * *` runs at minute 0 of each hour.
+  - **Failure isolation:** a failure on one video is logged and the sweep continues with the others. The job then fails with a count, so the run shows up as failed while the rest still get cleaned. A run handles at most `SWEEP_BATCH_SIZE` (500) drafts, oldest first, and the remainder waits for the next hour.
+  - **Idempotency:** `NoSuchUpload` on abort is ignored (already aborted by an earlier partial run), `deletePrefix` on an empty prefix is a no-op, and the update is conditional on `status = 'draft'`. Sweeping twice leaves the row unchanged, which the integration test asserts.
+  - **`upload_id` cleared:** the abandoned row also gets `upload_id = null`, like the `FILE_TOO_LARGE` path in `complete`, since the upload no longer exists. The plan's action list does not mention it.
+  - **Scheduler cleanup in tests:** both suites that initialize the `WorkerModule` (sweeper and processor integration) remove the scheduler in `afterAll`. A `video-worker` started later registers it again.
 
 ### SI-03.18 — Contrato OpenAPI, sincronização do frontend e exceção de mídia no BFF
 - **Status:** pending
