@@ -1,7 +1,7 @@
 # phase-03-videos — Progress
 
 **Status:** in_progress
-**SIs:** 10/18 completed
+**SIs:** 11/18 completed
 
 ### SI-03.1 — Infra: MinIO, Redis, configuração e dependências
 - **Status:** completed
@@ -96,9 +96,18 @@
   - **Timeouts:** probe 60 s, thumbnail 2 min, normalize 4 h (`MEDIA_TIMEOUTS_MS`). Only the last 16 KB of stderr are kept.
 
 ### SI-03.11 — Infra: entrypoint e container do video-worker
-- **Status:** pending
-- **Tests:** —
-- **Observations:** none
+- **Status:** completed
+- **Tests:** 2 passing (`src/worker.module.integration-spec.ts`); full suite 224 unit/integration + 67 e2e passing; tsc ok; lint ok. Acceptance checked by hand: `docker compose up -d video-worker` runs with no published port, the log shows "Video worker started and connected to Redis", and `docker compose stop video-worker` logs "Video worker stopped (SIGTERM)" and exits with code 0, with no stack trace.
+- **Observations:**
+  - **Dev script does not use `nest start --watch`:** with the CLI runner, the process tree was `npm → sh → nest CLI → sh → node`. The Nest CLI kills its child only in a `process.on('exit')` handler, which Node skips when the CLI itself dies from SIGTERM. So `docker compose stop` orphaned the app, it was SIGKILLed without running shutdown hooks, and the container exited with code 1. `start:worker:dev` is now `tsc -p tsconfig.worker.json && (tsc … --watch &) && exec node --watch --enable-source-maps dist-worker/main.worker`. `exec` makes `node --watch` the direct child of npm, and `node --watch` forwards SIGTERM to the app and waits for it to exit.
+  - **Separate output dir:** the worker compiles to `dist-worker/` through `tsconfig.worker.json`, which is limited to the `src/main.worker.ts` import graph. This keeps it from overwriting the API's `dist/`, which `nest build`'s `deleteOutDir` wipes on every API build, on the shared bind mount. It also cut the cold start on the Windows bind mount from about 4 min (full project) to about 70 s. `dist-worker` is git-ignored and excluded from `tsconfig.json`/`tsconfig.build.json`. `nest build` still emits `dist/main.worker.js`, which `start:worker` runs.
+  - **Compose profile:** `video-worker` has `profiles: ["worker"]`, so a plain `docker compose up -d` (and therefore "subir o ambiente") does not start it, while `docker compose up -d video-worker` does. This also keeps it from consuming e2e queue jobs by default (the SI-03.9 concern). `nestjs-project/CLAUDE.md` tells agents to stop it before running the suites.
+  - **Shared root modules:** `configRootModule(load)` (`src/config/config-root.ts`) and `typeOrmRootModule(entities)` (`src/database/typeorm-root.ts`) replace the inline `ConfigModule.forRoot`/`TypeOrmModule.forRootAsync` in `AppModule`, so the API and the worker do not duplicate the env validation and connection options. `AppModule`'s behavior is unchanged; the full e2e suite passes.
+  - **Relation targets in the worker:** the worker only needs the `Video` repository, but TypeORM needs the whole relation graph `Video → Channel → User` in its metadata. `Channel` and `User` are therefore passed as root `entities` rather than through `forFeature`, which would expose repositories the worker does not use or require importing their domain modules.
+  - **`MediaModule`:** created here (`ProcessRunner` + `FfmpegService`, exporting `FfmpegService`).
+  - **Shutdown log:** `WorkerModule` implements `onApplicationShutdown` and logs the signal. Nest calls it after every `onModuleDestroy`, so the line is the evidence that the hooks ran.
+  - **Test suffix:** the plan names the test `worker.module.spec.ts`. It compiles the real module, which connects to Postgres and Redis, so it is `worker.module.integration-spec.ts` per the suffix rule in `nestjs-project/CLAUDE.md`.
+  - **Second image:** `video-worker` has its own `build` with the same `Dockerfile.dev`, so Compose builds a second image from cached layers (`nestjs-project-video-worker`).
 
 ### SI-03.12 — VideoProcessor: pipeline de processamento e tratamento de falhas
 - **Status:** pending

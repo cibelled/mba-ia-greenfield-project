@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "./dist-worker",
+    "rootDir": "./src",
+    "tsBuildInfoFile": "./dist-worker/tsconfig.worker.tsbuildinfo"
+  },
+  "files": ["src/main.worker.ts"]
+}

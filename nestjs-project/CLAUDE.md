@@ -13,8 +13,12 @@ docker compose ps   # all services must show status "running"
 Then verify each infrastructure service is actually ready to accept connections — not just running:
 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
+- **Redis:** `docker compose exec redis redis-cli ping` — expect `PONG`
+- **MinIO:** `docker compose exec minio curl -sf http://localhost:9000/minio/health/live` — expect exit code 0; `minio-init` must show `Exited (0)` (bucket created)
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
+
+The same applies to the **video worker**: it is an application process, not infrastructure. It sits behind the Compose profile `worker`, so a plain `docker compose up -d` does not start it. Start it only when the user explicitly asks (`docker compose up -d video-worker`), and stop it again before running the test suites unless told otherwise, because a running worker consumes the jobs that queue tests assert on.
 
 ## Development Environment
 
@@ -34,6 +38,10 @@ docker compose exec nestjs-api npm run start:dev
 Services:
 - `nestjs-api` — NestJS API, port `3000`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `redis` — Redis 7, port `6379`; backs the BullMQ queues `video-processing` and `video-maintenance`
+- `minio` — S3-compatible object storage, API on port `9000` (console not published); `minio-init` creates the bucket and exits
+- `mailpit` — SMTP capture, SMTP `1025`, web UI `8025`
+- `video-worker` — second process of the app (`src/main.worker.ts`, `WorkerModule`): same image and bind mount, no HTTP port, runs `npm run start:worker:dev` (profile `worker`, see above)
 
 All verification and teardown commands run on the **host machine**:
 
@@ -47,6 +55,7 @@ docker compose exec db pg_isready -U streamtube
 # Check container logs
 docker compose logs nestjs-api
 docker compose logs db
+docker compose logs video-worker   # expect "Video worker started and connected to Redis"
 
 # Tear down the entire environment
 docker compose down
@@ -62,6 +71,7 @@ docker compose down
 npm run start:dev                        # Dev server with hot-reload
 npm run build                            # Compile to dist/
 npm run start:prod                       # Run compiled build
+npm run start:worker                     # Run the compiled worker (dist/main.worker.js)
 
 npm test                                 # Unit tests
 npm run test:watch                       # Unit tests in watch mode
