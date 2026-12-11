@@ -19,6 +19,9 @@ const registeredQueues = BullModule.registerQueue(
       inject: [queueConfig.KEY],
       useFactory: (config: ConfigType<typeof queueConfig>) => ({
         connection: { host: config.host, port: config.port },
+        // Shared config: queues, @Processor workers and job schedulers all
+        // inherit the prefix, so every component sees the same namespace.
+        prefix: config.prefix,
       }),
     }),
     registeredQueues,

@@ -1,5 +1,10 @@
 import type { JobsOptions } from 'bullmq';
 
+// Redis key namespace of every queue. The Jest setup switches to the test
+// prefix so suites never share queues with the Compose `video-worker`.
+export const DEFAULT_QUEUE_PREFIX = 'bull';
+export const TEST_QUEUE_PREFIX = 'streamtube-test';
+
 export const VIDEO_PROCESSING_QUEUE = 'video-processing';
 export const PROCESS_VIDEO_JOB = 'process-video';
 

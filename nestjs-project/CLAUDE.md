@@ -18,7 +18,9 @@ Then verify each infrastructure service is actually ready to accept connections 
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
 
-The same applies to the **video worker**: it is an application process, not infrastructure. It sits behind the Compose profile `worker`, so a plain `docker compose up -d` does not start it. Start it only when the user explicitly asks (`docker compose up -d video-worker`), and stop it again before running the test suites unless told otherwise, because a running worker consumes the jobs that queue tests assert on.
+The **video worker** (`video-worker`) is part of the stack: `docker compose up -d` starts it together with the queue (Redis) and storage (MinIO), as the phase-03 acceptance criteria require. Confirm it with `docker compose logs video-worker` (expect "Video worker started and connected to Redis").
+
+It can stay running while the test suites run. Every Jest config loads `test/setup-queue-isolation.ts` after `dotenv/config`, which sets `QUEUE_PREFIX` to the test prefix (`TEST_QUEUE_PREFIX` in `queue.constants.ts`). The suites' queues, workers and schedulers therefore live under their own Redis keys, and the Compose worker (default prefix `bull`) never consumes their jobs. Any `Queue`/`Worker` a test builds by hand must pass `prefix: queueConfig().prefix`.
 
 ## Development Environment
 
@@ -41,7 +43,7 @@ Services:
 - `redis` — Redis 7, port `6379`; backs the BullMQ queues `video-processing` and `video-maintenance`
 - `minio` — S3-compatible object storage, API on port `9000` (console not published); `minio-init` creates the bucket and exits
 - `mailpit` — SMTP capture, SMTP `1025`, web UI `8025`
-- `video-worker` — second process of the app (`src/main.worker.ts`, `WorkerModule`): same image and bind mount, no HTTP port, runs `npm run start:worker:dev` (profile `worker`, see above)
+- `video-worker` — second process of the app (`src/main.worker.ts`, `WorkerModule`): same image and bind mount, no HTTP port, runs `npm run start:worker:dev`; starts with `docker compose up -d` (see above)
 
 All verification and teardown commands run on the **host machine**:
 
@@ -129,7 +131,7 @@ Conventions for **how to write** each kind of test (mocking patterns, AAA struct
 
 These settings are required in `package.json` (jest config) and `test/jest-e2e.json` for the project's tests to work correctly:
 
-- `setupFiles: ["dotenv/config"]` — without this, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS.
+- `setupFiles: ["dotenv/config", ".../test/setup-queue-isolation.ts"]` — without `dotenv/config`, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS. The second file must come after it: it forces the test BullMQ prefix so the running `video-worker` never takes test jobs.
 - `testRegex: '.*\\.(spec|integration-spec)\\.ts$'` — covers both unit (`*.spec.ts`) and integration (`*.integration-spec.ts`) suffixes.
 - `forceExit: true` (both configs) — `@nestjs-modules/mailer`'s `HandlebarsAdapter` loads the native `@css-inline/css-inline` addon at import time, which leaves a `CustomGC` handle (`--detectOpenHandles`) that no app teardown can close; without it Jest never exits after the run. Still close apps/data sources in `afterAll` — `forceExit` only covers this third-party handle.
 - `testTimeout` (30 s unit/integration, 60 s e2e) — booting modules against the real DB on the Docker bind mount routinely exceeds Jest's 5 s default in `beforeAll`.

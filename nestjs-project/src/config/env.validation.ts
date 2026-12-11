@@ -1,4 +1,5 @@
 import * as Joi from 'joi';
+import { DEFAULT_QUEUE_PREFIX } from '../queue/queue.constants';
 
 export const envValidationSchema = Joi.object({
   NODE_ENV: Joi.string()
@@ -36,4 +37,5 @@ export const envValidationSchema = Joi.object({
   UPLOAD_TTL_HOURS: Joi.number().integer().min(1).default(24),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().default(6379),
+  QUEUE_PREFIX: Joi.string().default(DEFAULT_QUEUE_PREFIX),
 });

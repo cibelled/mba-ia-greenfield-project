@@ -18,14 +18,13 @@ services:
         condition: service_completed_successfully
 
   # Second process of the application (videos/TD-03): same image and code,
-  # no HTTP port. The profile keeps it out of a plain `docker compose up -d`;
-  # naming it (`docker compose up -d video-worker`) starts it.
+  # no HTTP port. Starts with the rest of the stack on `docker compose up -d`;
+  # test suites use their own BullMQ prefix, so it never takes their jobs.
   video-worker:
     build:
       context: .
       dockerfile: Dockerfile.dev
     command: npm run start:worker:dev
-    profiles: ["worker"]
     volumes:
       - .:/home/node/app
     depends_on:

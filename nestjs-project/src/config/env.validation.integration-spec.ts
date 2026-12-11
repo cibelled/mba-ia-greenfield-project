@@ -79,6 +79,7 @@ describe('envValidationSchema — storage and queue', () => {
       UPLOAD_PART_SIZE_BYTES: 67108864,
       UPLOAD_TTL_HOURS: 24,
       REDIS_PORT: 6379,
+      QUEUE_PREFIX: 'bull',
     });
   });
 

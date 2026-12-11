@@ -80,7 +80,10 @@ describe('VideoProcessingProducer (integration)', () => {
       () => {
         throw new UnrecoverableError('forced failure');
       },
-      { connection: { host: config.host, port: config.port } },
+      {
+        connection: { host: config.host, port: config.port },
+        prefix: config.prefix,
+      },
     );
     await once(worker, 'failed');
     await worker.close();
