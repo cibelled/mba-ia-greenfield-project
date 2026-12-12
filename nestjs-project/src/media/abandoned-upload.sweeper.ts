@@ -23,7 +23,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Frees the storage of uploads never completed within the upload TTL and
- * marks those drafts failed with UPLOAD_ABANDONED (videos/TD-12). Every step
+ * marks those drafts failed with UPLOAD_ABANDONED (phase-03-videos/TD-12). Every step
  * tolerates a previous partial run, so sweeping twice is harmless.
  */
 @Processor(VIDEO_MAINTENANCE_QUEUE)

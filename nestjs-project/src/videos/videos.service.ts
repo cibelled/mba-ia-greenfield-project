@@ -53,7 +53,7 @@ export interface PresignedParts {
   expiresIn: number;
 }
 
-/** What the owner sees of a video: no internal `id` (videos/TD-06). */
+/** What the owner sees of a video: no internal `id` (phase-03-videos/TD-06). */
 export type VideoDetails = Pick<
   Video,
   | 'public_id'
@@ -92,7 +92,7 @@ export class VideosService {
 
   /**
    * Pre-registers the video as a draft and opens the multipart upload the
-   * browser sends the bytes to (videos/TD-04, TD-05).
+   * browser sends the bytes to (phase-03-videos/TD-04, TD-05).
    */
   async initiate(
     userId: string,
@@ -127,7 +127,7 @@ export class VideosService {
     return { video, partSize, partCount: Math.ceil(input.size / partSize) };
   }
 
-  /** Non-owners get the same 404 as a missing video (videos/TD-09 revision). */
+  /** Non-owners get the same 404 as a missing video (phase-03-videos/TD-09 revision). */
   async findOwnedByPublicId(userId: string, publicId: string): Promise<Video> {
     const video = await this.videoRepository.findOne({
       where: { public_id: publicId, channel: { user_id: userId } },
@@ -168,8 +168,8 @@ export class VideosService {
   }
 
   /**
-   * Completes the upload, enforces the real size (videos/TD-08) and moves the
-   * video to `processing` before enqueueing it (videos/TD-12).
+   * Completes the upload, enforces the real size (phase-03-videos/TD-08) and moves the
+   * video to `processing` before enqueueing it (phase-03-videos/TD-12).
    */
   async complete(
     userId: string,
@@ -246,7 +246,7 @@ export class VideosService {
 
   /**
    * Short-lived presigned GETs served by the storage itself; the stream URL
-   * supports HTTP Range (videos/TD-09, TD-07).
+   * supports HTTP Range (phase-03-videos/TD-09, TD-07).
    */
   async getMediaUrls(userId: string, publicId: string): Promise<MediaUrls> {
     const video = await this.findOwnedByPublicId(userId, publicId);
@@ -269,7 +269,7 @@ export class VideosService {
     };
   }
 
-  /** `failed → processing` for a video whose original still exists (videos/TD-12). */
+  /** `failed → processing` for a video whose original still exists (phase-03-videos/TD-12). */
   async reprocess(userId: string, publicId: string): Promise<Video> {
     const video = await this.findOwnedByPublicId(userId, publicId);
     if (

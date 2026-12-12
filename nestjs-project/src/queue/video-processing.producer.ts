@@ -17,7 +17,7 @@ export class VideoProcessingProducer {
 
   /**
    * Enqueues processing for a video. `jobId = videoId` makes duplicate calls
-   * (e.g. a repeated "complete") a no-op while the job exists (videos/TD-12).
+   * (e.g. a repeated "complete") a no-op while the job exists (phase-03-videos/TD-12).
    */
   async enqueue(videoId: string): Promise<void> {
     await this.queue.add(

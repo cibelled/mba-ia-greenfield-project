@@ -7,7 +7,7 @@ const UNSAFE_ASCII = /[^\x20-\x21\x23-\x5b\x5d-\x7e]/g;
 
 /**
  * `attachment` disposition for downloading the processed MP4 under the name
- * the owner uploaded, with the extension replaced by `.mp4` (videos/TD-07).
+ * the owner uploaded, with the extension replaced by `.mp4` (phase-03-videos/TD-07).
  * The name is user input, so non-ASCII names get an ASCII `filename` fallback
  * plus an RFC 5987 `filename*` (RFC 6266 §4.3).
  */

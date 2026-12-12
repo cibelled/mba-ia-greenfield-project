@@ -11,7 +11,7 @@ export const PROCESS_VIDEO_JOB = 'process-video';
 export const VIDEO_MAINTENANCE_QUEUE = 'video-maintenance';
 export const SWEEP_ABANDONED_UPLOADS_JOB = 'sweep-abandoned-uploads';
 
-// Hourly at minute 0 (videos/TD-02). A cron pattern, not `every`, so
+// Hourly at minute 0 (phase-03-videos/TD-02). A cron pattern, not `every`, so
 // registering the scheduler at worker startup does not run a sweep at once.
 export const SWEEP_ABANDONED_UPLOADS_PATTERN = '0 * * * *';
 
@@ -22,7 +22,7 @@ export interface ProcessVideoJobData {
   videoId: string;
 }
 
-// videos/TD-12: 3 attempts with exponential backoff (~30 s, ~60 s between
+// phase-03-videos/TD-12: 3 attempts with exponential backoff (~30 s, ~60 s between
 // retries). Completed jobs are dropped; failed ones are kept so the failure is
 // inspectable, and are removed explicitly before a reprocess re-enqueues.
 export const PROCESS_VIDEO_JOB_OPTIONS = {

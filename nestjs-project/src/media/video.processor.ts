@@ -28,7 +28,7 @@ import {
 
 /**
  * Turns an uploaded original into a streamable MP4 with thumbnail and
- * metadata (videos/TD-07, TD-10, TD-12). Steps are idempotent: storage keys
+ * metadata (phase-03-videos/TD-07, TD-10, TD-12). Steps are idempotent: storage keys
  * are deterministic and every status change is conditional on `processing`.
  */
 @Processor(VIDEO_PROCESSING_QUEUE)

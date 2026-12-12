@@ -1,7 +1,7 @@
-/** Upload size cap (videos/TD-08): 10 GiB. */
+/** Upload size cap (phase-03-videos/TD-08): 10 GiB. */
 export const MAX_VIDEO_SIZE_BYTES = 10 * 1024 ** 3;
 
-/** MIME types accepted at initiate (videos/TD-08). */
+/** MIME types accepted at initiate (phase-03-videos/TD-08). */
 export const ALLOWED_VIDEO_MIME_TYPES = [
   'video/mp4',
   'video/quicktime',
@@ -17,7 +17,7 @@ export const MAX_PRESIGN_PARTS_PER_REQUEST = 100;
 
 export const PUBLIC_ID_MAX_ATTEMPTS = 5;
 
-/** Values persisted in `videos.processing_error_code` (videos/TD-12). */
+/** Values persisted in `videos.processing_error_code` (phase-03-videos/TD-12). */
 export const PROCESSING_ERROR_CODES = {
   FILE_TOO_LARGE: 'FILE_TOO_LARGE',
   NO_VIDEO_STREAM: 'NO_VIDEO_STREAM',
@@ -36,7 +36,7 @@ export type ProcessingErrorCode =
 
 /**
  * Failures that delete the original, so a reprocess has nothing to read:
- * abandoned uploads (videos/TD-12) and uploads over the size cap (TD-08).
+ * abandoned uploads (phase-03-videos/TD-12) and uploads over the size cap (TD-08).
  */
 export const NON_REPROCESSABLE_ERROR_CODES: readonly string[] = [
   PROCESSING_ERROR_CODES.UPLOAD_ABANDONED,

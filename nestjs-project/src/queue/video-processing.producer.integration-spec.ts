@@ -30,7 +30,7 @@ describe('VideoProcessingProducer (integration)', () => {
   });
 
   // Integration suites run --runInBand; emptying the queue around each test
-  // keeps them isolated from each other and from other suites (videos/TD-11).
+  // keeps them isolated from each other and from other suites (phase-03-videos/TD-11).
   beforeEach(async () => {
     await queue.obliterate({ force: true });
   });

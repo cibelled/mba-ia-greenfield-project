@@ -7,7 +7,7 @@ import {
 // Stored in `processing_error_message`: one line, no stack trace.
 const MAX_MESSAGE_LENGTH = 500;
 
-/** A failed step that is worth retrying (videos/TD-12). */
+/** A failed step that is worth retrying (phase-03-videos/TD-12). */
 export class VideoProcessingError extends Error {
   constructor(
     readonly code: ProcessingErrorCode,

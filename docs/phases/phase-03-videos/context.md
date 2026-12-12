@@ -3,7 +3,7 @@ kind: phase
 name: phase-03-videos
 sources_mtime:
   docs/project-plan.md: "2026-12-01T20:56:49.509-03:00"
-  docs/decisions/technical-decisions-videos.md: "2026-12-04T21:24:35.847-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-04T21:24:35.847-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-01T20:56:49.467-03:00"
   docs/decisions/technical-decisions-next-frontend-openapi-typing.md: "2026-12-01T20:56:49.464-03:00"
   docs/decisions/technical-decisions-next-frontend-config-base.md: "2026-12-01T20:56:49.460-03:00"
@@ -46,60 +46,60 @@ sources_mtime:
 
 | Ref | Source | Scope | Topic | Status | Decision | Libraries |
 |-----|--------|-------|-------|--------|----------|-----------|
-| videos/TD-01 | phase | Backend | Object Storage Usage and Key Layout | decided | A (Single bucket, per-video prefixes) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
-| videos/TD-02 | phase | Backend | Background Job Queue | decided | A (BullMQ on Redis) | @nestjs/bullmq, bullmq |
-| videos/TD-03 | phase | Backend | Video Worker Topology | decided | B (Same codebase, separate entrypoint and container) | — |
-| videos/TD-04 | phase | Cross-layer | Resumable Upload Protocol and Data Path | decided | B (S3 multipart upload with presigned part URLs, direct to storage) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+| phase-03-videos/TD-01 | phase | Backend | Object Storage Usage and Key Layout | decided | A (Single bucket, per-video prefixes) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+| phase-03-videos/TD-02 | phase | Backend | Background Job Queue | decided | A (BullMQ on Redis) | @nestjs/bullmq, bullmq |
+| phase-03-videos/TD-03 | phase | Backend | Video Worker Topology | decided | B (Same codebase, separate entrypoint and container) | — |
+| phase-03-videos/TD-04 | phase | Cross-layer | Resumable Upload Protocol and Data Path | decided | B (S3 multipart upload with presigned part URLs, direct to storage) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
 |     └─ Last revision: 2026-12-04 — Browser↔storage media traffic accepted as a scoped exception to the strict-BFF… | | | | | | |
-| videos/TD-05 | phase | Cross-layer | Draft Pre-registration and Upload Completion Signal | decided | A (Explicit client handshake: initiate → parts → complete) | — |
+| phase-03-videos/TD-05 | phase | Cross-layer | Draft Pre-registration and Upload Completion Signal | decided | A (Explicit client handshake: initiate → parts → complete) | — |
 |     └─ Last revision: 2026-12-04 — The phase's new endpoints change the API contract: this phase runs `npm run…` | | | | | | |
-| videos/TD-06 | phase | Cross-layer | Unique Video URL Identifier | decided | B (Random short public ID in a unique column) | — |
-| videos/TD-07 | phase | Cross-layer | Streaming Format and Processing Output | decided | A (Progressive MP4 over HTTP Range, normalized to H.264/AAC + faststart) | — |
-| videos/TD-08 | phase | Cross-layer | Accepted Input Formats and Upload Limits | decided | A (Container/MIME allowlist + 10GB cap, verified in three stages) | — |
-| videos/TD-09 | phase | Cross-layer | Media Delivery Path and Access Control (streaming + download) | decided | A (Short-lived presigned GET URLs issued by the API) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
+| phase-03-videos/TD-06 | phase | Cross-layer | Unique Video URL Identifier | decided | B (Random short public ID in a unique column) | — |
+| phase-03-videos/TD-07 | phase | Cross-layer | Streaming Format and Processing Output | decided | A (Progressive MP4 over HTTP Range, normalized to H.264/AAC + faststart) | — |
+| phase-03-videos/TD-08 | phase | Cross-layer | Accepted Input Formats and Upload Limits | decided | A (Container/MIME allowlist + 10GB cap, verified in three stages) | — |
+| phase-03-videos/TD-09 | phase | Cross-layer | Media Delivery Path and Access Control (streaming + download) | decided | A (Short-lived presigned GET URLs issued by the API) | @aws-sdk/client-s3, @aws-sdk/s3-request-presigner |
 |     └─ Last revision: 2026-12-04 — Access rule for Phase 03: only the authenticated owner (the video's channel… | | | | | | |
-| videos/TD-10 | phase | Backend | FFmpeg Integration in the Worker | decided | A (Spawn system binaries with a thin typed wrapper) | — |
+| phase-03-videos/TD-10 | phase | Backend | FFmpeg Integration in the Worker | decided | A (Spawn system binaries with a thin typed wrapper) | — |
 |     └─ Last revision: 2026-12-04 — Thumbnail frame policy: frame at 10% of the duration with a minimum offset of… | | | | | | |
-| videos/TD-11 | phase | Backend | Integration Testing Strategy for Storage and Queue | decided | A (Real services from compose.yaml, isolated per suite) | — |
-| videos/TD-12 | phase | Cross-layer | Video Status Lifecycle and Failure Handling | decided | C (Single linear enum: draft → processing → ready \| failed) | — |
+| phase-03-videos/TD-11 | phase | Backend | Integration Testing Strategy for Storage and Queue | decided | A (Real services from compose.yaml, isolated per suite) | — |
+| phase-03-videos/TD-12 | phase | Cross-layer | Video Status Lifecycle and Failure Handling | decided | C (Single linear enum: draft → processing → ready \| failed) | — |
 |     └─ Last revision: 2026-12-04 — Metadata persisted on `processing → ready`: `duration` (seconds), `width`,… | | | | | | |
 
 _Source files:_
 
-- videos — `docs/decisions/technical-decisions-videos.md` (scope_type: phase, related_phases: [3])
+- phase-03-videos — `docs/decisions/technical-decisions-phase-03-videos.md` (scope_type: phase, related_phases: [3])
 
 ## Capability Coverage
 
 | Capability (from project-plan.md) | Covered by |
 |-----------------------------------|------------|
-| Serviço de armazenamento de arquivos (vídeos e thumbnails) | videos/TD-01, videos/TD-11 |
-| Serviço de processamento em segundo plano (filas) | videos/TD-02, videos/TD-03, videos/TD-11 |
-| Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance | videos/TD-03, videos/TD-04, videos/TD-08 |
-| Pré-cadastro automático do vídeo como rascunho ao iniciar o upload | videos/TD-05, videos/TD-12 |
-| Processamento automático do vídeo após upload (extração de duração e metadados) | videos/TD-03, videos/TD-05, videos/TD-07, videos/TD-10, videos/TD-12 |
-| Geração automática de thumbnail a partir de um frame do vídeo | videos/TD-10, videos/TD-12 |
-| URL única por vídeo, sem conflito com outros vídeos | videos/TD-06 |
-| Reprodução via streaming (sem necessidade de download completo) | videos/TD-07, videos/TD-09 |
-| Download do vídeo pelo usuário | videos/TD-07, videos/TD-09 |
+| Serviço de armazenamento de arquivos (vídeos e thumbnails) | phase-03-videos/TD-01, phase-03-videos/TD-11 |
+| Serviço de processamento em segundo plano (filas) | phase-03-videos/TD-02, phase-03-videos/TD-03, phase-03-videos/TD-11 |
+| Upload de vídeos com suporte a arquivos de até 10GB sem impacto na performance | phase-03-videos/TD-03, phase-03-videos/TD-04, phase-03-videos/TD-08 |
+| Pré-cadastro automático do vídeo como rascunho ao iniciar o upload | phase-03-videos/TD-05, phase-03-videos/TD-12 |
+| Processamento automático do vídeo após upload (extração de duração e metadados) | phase-03-videos/TD-03, phase-03-videos/TD-05, phase-03-videos/TD-07, phase-03-videos/TD-10, phase-03-videos/TD-12 |
+| Geração automática de thumbnail a partir de um frame do vídeo | phase-03-videos/TD-10, phase-03-videos/TD-12 |
+| URL única por vídeo, sem conflito com outros vídeos | phase-03-videos/TD-06 |
+| Reprodução via streaming (sem necessidade de download completo) | phase-03-videos/TD-07, phase-03-videos/TD-09 |
+| Download do vídeo pelo usuário | phase-03-videos/TD-07, phase-03-videos/TD-09 |
 
 ## Decisions Detail
 
-### videos/TD-01
+### phase-03-videos/TD-01
 
 **Recommendation:** It is the simplest layout to bootstrap in compose and to mirror in S3 production, and per-video prefixes make reprocessing and deletion trivial. The CORS difference is small because presigned URLs, not bucket policy, are the access control (TD-09). Abandoned multipart uploads are cleaned by the sweeper (TD-05/TD-12) calling `AbortMultipartUpload`, not by a bucket lifecycle rule: MinIO's lifecycle support for `AbortIncompleteMultipartUpload` differs from AWS (MinIO has its own stale-upload expiry). Move to Option B if upload CORS and read policies ever need to diverge.
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
 
-### videos/TD-02
+### phase-03-videos/TD-02
 
 **Recommendation:** Official Nest integration plus the most mature retry, stalled-job and deduplication behavior fits long-running FFmpeg jobs, and the Redis cost is one compose service. **Option B is a genuinely close alternative** with lower switching risk than ever: it keeps the exact same code and drops Redis. Its trade-off is backend maturity, not API. Choose B if avoiding a new service outweighs running a newer backend.
 **Libraries:** @nestjs/bullmq, bullmq
 
-### videos/TD-03
+### phase-03-videos/TD-03
 
 **Recommendation:** gets the isolation the "sem impacto na performance" requirement needs while reusing the existing NestJS modules, config validation and TypeORM setup; no monorepo tooling required.
 **Libraries:** —
 
-### videos/TD-04
+### phase-03-videos/TD-04
 
 **Recommendation:** the only option where 10GB uploads put no load on the Next and NestJS processes, it keeps the strict-BFF rule (the browser talks to storage, not to NestJS — consistent with the C4 `frontend → storage` relation), and it maps 1:1 onto production S3. Cost: an extra env-key pair (internal vs public storage endpoint), bucket CORS and abandoned-upload cleanup.
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
@@ -107,7 +107,7 @@ _Source files:_
 **Revisions:**
 - 2026-12-04 — Browser↔storage media traffic accepted as a scoped exception to the strict-BFF model: only media bytes (multipart part PUTs here, presigned GETs in TD-09) go browser↔storage; every API call stays behind the Next.js Route Handlers. `next-frontend/CLAUDE.md` § "Talking to the NestJS API" must record this exception, replacing the "Media streaming will eventually come from Object Storage — TBD" note. Rationale: ICC-1 (phase-03-videos validation) — exception só para mídia.
 
-### videos/TD-05
+### phase-03-videos/TD-05
 
 **Recommendation:** It fits TD-04 B, behaves identically on MinIO and S3, and is fully testable with supertest. The sweeper it needs is required anyway for multipart cleanup; its timing and outcome are defined in TD-12.
 **Libraries:** —
@@ -115,22 +115,22 @@ _Source files:_
 **Revisions:**
 - 2026-12-04 — The phase's new endpoints change the API contract: this phase runs `npm run openapi:export` in `nestjs-project/` and the repo-root sync script that refreshes `next-frontend/openapi.json` and `next-frontend/lib/api/types.gen.ts` (contract-only FE change, no UI), so the FE freshness check stays green. Rationale: DG-1 (phase-03-videos validation) — exportar + sincronizar FE nesta fase.
 
-### videos/TD-06
+### phase-03-videos/TD-06
 
 **Recommendation:** the only option that is short **and** non-enumerable, which matters because Phase 05 relies on unlisted videos being reachable "somente via link".
 **Libraries:** —
 
-### videos/TD-07
+### phase-03-videos/TD-07
 
 **Recommendation:** satisfies "streaming sem download completo" via Range requests, keeps a single object for streaming **and** download, and keeps processing and storage costs proportional to the upload. ABR (Option C) can be added later as a new rendition step without changing the URL contract (TD-06).
 **Libraries:** —
 
-### videos/TD-08
+### phase-03-videos/TD-08
 
 **Recommendation:** cheap early rejection protects storage and bandwidth for 10GB transfers, and ffprobe remains the final authority.
 **Libraries:** —
 
-### videos/TD-09
+### phase-03-videos/TD-09
 
 **Recommendation:** keeps the read path off the Node processes like TD-04 does for writes, while preserving per-request authorization needed for drafts now and visibility rules in Phases 04/05. A CDN in front (Phase 07) can be revisited without changing the API contract.
 **Libraries:** @aws-sdk/client-s3, @aws-sdk/s3-request-presigner
@@ -138,7 +138,7 @@ _Source files:_
 **Revisions:**
 - 2026-12-04 — Access rule for Phase 03: only the authenticated owner (the video's channel owner) may obtain stream, thumbnail and download URLs; any other requester gets the domain "not found" response. Public/anonymous access arrives with the Phase 04/05 visibility rules. Rationale: AMB-1 (phase-03-videos validation) — só o dono nesta fase.
 
-### videos/TD-10
+### phase-03-videos/TD-10
 
 **Recommendation:** the worker uses only a handful of commands (probe, remux/transcode, single-frame thumbnail), so a thin typed wrapper is small, fully testable and immune to wrapper abandonment.
 **Libraries:** —
@@ -146,12 +146,12 @@ _Source files:_
 **Revisions:**
 - 2026-12-04 — Thumbnail frame policy: frame at 10% of the duration with a minimum offset of 1 s; videos shorter than 1 s use the first frame. Output is JPEG, 1280 px wide with aspect ratio preserved, stored at `videos/{id}/thumbnail.jpg` (TD-01). Rationale: AMB-2 (phase-03-videos validation) — 10% da duração.
 
-### videos/TD-11
+### phase-03-videos/TD-11
 
 **Recommendation:** consistent with how integration tests already treat PostgreSQL and with the suffix contract in `nestjs-project/CLAUDE.md`; mocks remain confined to `*.spec.ts` unit tests.
 **Libraries:** —
 
-### videos/TD-12
+### phase-03-videos/TD-12
 
 **Recommendation:** It keeps the plan's "rascunho" in the contract from day one with the same meaning Phase 04 needs, and Phase 04 can add `published` without reshaping the API. The retry/unrecoverable split avoids burning three FFmpeg runs on files that can never succeed. The numbers (`attempts`, `delay`, upload TTL) are parameters; changing them later is a Revision via `/decide`, not a new decision.
 **Note (Decision C diverges from Recommendation B, "Option B with the transitions and failure handling above"):** The decision deliberately diverges from the Recommendation. The Phase 03 acceptance criterion asks, literally, for the status cycle "rascunho → processando → pronto/erro" reflected in the database, and Option C maps it one-to-one onto a single `status` column. The weakness of C (the meaning of "rascunho" collides with Phase 04's "rascunho → publicação" flow) only shows up in Phase 04, which is out of this phase's scope; it is accepted as a known follow-up for Phase 04 research (Revision or Supersede via `/decide`). Under Option C the transitions table and failure handling above apply unchanged, with these substitutions:

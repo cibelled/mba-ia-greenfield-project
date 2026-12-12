@@ -27,7 +27,7 @@ async function buildService(
 }
 
 describe('StorageService (integration)', () => {
-  // Per-suite key prefix keeps parallel or repeated runs isolated (videos/TD-11).
+  // Per-suite key prefix keeps parallel or repeated runs isolated (phase-03-videos/TD-11).
   const suitePrefix = `it-storage-${randomUUID()}/`;
   const internalEndpoint = storageConfig().endpoint;
   let module: TestingModule;

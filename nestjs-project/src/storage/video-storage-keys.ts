@@ -1,4 +1,4 @@
-// Single bucket, per-video prefixes (videos/TD-01).
+// Single bucket, per-video prefixes (phase-03-videos/TD-01).
 export const videoStorageKeys = {
   prefix: (videoId: string): string => `videos/${videoId}/`,
   original: (videoId: string): string => `videos/${videoId}/original`,

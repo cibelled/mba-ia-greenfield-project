@@ -7,7 +7,7 @@
 - **Status:** completed
 - **Tests:** 10 passing (`src/config/env.validation.integration-spec.ts`); tsc ok; eslint ok
 - **Observations:**
-  - **MinIO image:** no official MinIO tag is pullable anymore (`minio/minio` and `quay.io/minio/minio`, including pinned RELEASE tags, all return not found). Used the maintained community build `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` and `pgsty/mc:RELEASE.2026-11-12T00-00-00Z`, the fallback videos/TD-01 anticipates.
+  - **MinIO image:** no official MinIO tag is pullable anymore (`minio/minio` and `quay.io/minio/minio`, including pinned RELEASE tags, all return not found). Used the maintained community build `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` and `pgsty/mc:RELEASE.2026-11-12T00-00-00Z`, the fallback phase-03-videos/TD-01 anticipates.
   - **CORS:** configured with the server env `MINIO_API_CORS_ALLOW_ORIGIN` (origin `http://localhost:3001`) instead of a per-bucket `mc` command. Verified: the preflight `OPTIONS` returns `Access-Control-Allow-Origin: http://localhost:3001`, and responses expose `Etag`, `Accept-Ranges` and `Content-Range`.
   - **Console port:** the MinIO console port 9001 is not published, because Windows rejects binding it (reserved port range). Only the S3 API on 9000 is exposed.
   - **Env keys:** the API reads `.env` through `ConfigModule` from the bind mount, so the new keys went to `.env.example`, the local `.env` and the Joi schema. They were not added as Compose `environment` entries; Compose only interpolates the MinIO credentials from the same `.env`.

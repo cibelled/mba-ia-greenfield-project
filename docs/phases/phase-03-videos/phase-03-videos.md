@@ -5,7 +5,7 @@ test_specs_aware: true
 sources_mtime:
   docs/phases/phase-03-videos/context.md: "2026-12-04T21:26:24.574-03:00"
   docs/phases/phase-03-videos/library-refs.md: "2026-12-04T21:26:52.595-03:00"
-  docs/decisions/technical-decisions-videos.md: "2026-12-04T21:24:35.847-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-04T21:24:35.847-03:00"
   docs/decisions/technical-decisions-openapi-docs-nestjs.md: "2026-12-01T20:56:49.467-03:00"
   docs/decisions/technical-decisions-next-frontend-openapi-typing.md: "2026-12-01T20:56:49.464-03:00"
   docs/decisions/technical-decisions-next-frontend-config-base.md: "2026-12-01T20:56:49.460-03:00"
@@ -28,9 +28,9 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Adicionar ao `nestjs-project/compose.yaml` o serviço `minio` com **tag de imagem fixada** (verificar que a tag ainda é baixável — upstream arquivado; fallback Quay/fork) e um serviço one-shot `minio-init` (`mc`) que cria o bucket único `streamtube-media` e aplica CORS para a origem do frontend: métodos `PUT`, `GET`, `HEAD`, header `Range` permitido e `ETag` exposto (per `videos/TD-01`)
-2. Adicionar o serviço `redis` com tag fixada e incluir `redis` e `minio` em `depends_on` do `nestjs-api` (per `videos/TD-02`)
-3. Criar `src/config/storage.config.ts` (`registerAs('storage')`: `endpoint`, `publicEndpoint`, `region`, `accessKeyId`, `secretAccessKey`, `bucket`, `forcePathStyle`, `presignTtlSeconds`, `partSizeBytes`, `uploadTtlHours`) e `src/config/queue.config.ts` (`registerAs('queue')`: `host`, `port`) seguindo o padrão namespaced herdado (per `phase-01-configuracao-base/TD-03`); endpoint interno usa o nome do serviço Compose (`http://minio:9000`), o público usa o host alcançável pelo navegador (per `videos/TD-01`)
+1. Adicionar ao `nestjs-project/compose.yaml` o serviço `minio` com **tag de imagem fixada** (verificar que a tag ainda é baixável — upstream arquivado; fallback Quay/fork) e um serviço one-shot `minio-init` (`mc`) que cria o bucket único `streamtube-media` e aplica CORS para a origem do frontend: métodos `PUT`, `GET`, `HEAD`, header `Range` permitido e `ETag` exposto (per `phase-03-videos/TD-01`)
+2. Adicionar o serviço `redis` com tag fixada e incluir `redis` e `minio` em `depends_on` do `nestjs-api` (per `phase-03-videos/TD-02`)
+3. Criar `src/config/storage.config.ts` (`registerAs('storage')`: `endpoint`, `publicEndpoint`, `region`, `accessKeyId`, `secretAccessKey`, `bucket`, `forcePathStyle`, `presignTtlSeconds`, `partSizeBytes`, `uploadTtlHours`) e `src/config/queue.config.ts` (`registerAs('queue')`: `host`, `port`) seguindo o padrão namespaced herdado (per `phase-01-configuracao-base/TD-03`); endpoint interno usa o nome do serviço Compose (`http://minio:9000`), o público usa o host alcançável pelo navegador (per `phase-03-videos/TD-01`)
 4. Declarar as novas chaves (`STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_BUCKET`, `STORAGE_PRESIGN_TTL_SECONDS`, `UPLOAD_PART_SIZE_BYTES`, `UPLOAD_TTL_HOURS`, `REDIS_HOST`, `REDIS_PORT`) no schema Joi `src/config/env.validation.ts` (per `phase-01-configuracao-base/TD-02`), no `.env.example` e nos `environment` do Compose; carregar os dois configs no `ConfigModule.forRoot`
 5. Instalar `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`, `@nestjs/bullmq` e `bullmq` dentro do container, nas versões registradas em `library-refs.md`
 
@@ -57,17 +57,17 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/storage/storage.module.ts` com dois providers `S3Client` construídos a partir de `storageConfig` (`@Inject(storageConfig.KEY)`): `STORAGE_INTERNAL_CLIENT` (`endpoint` interno) e `STORAGE_PRESIGN_CLIENT` (`publicEndpoint`), ambos com `forcePathStyle: true`; o cliente de presign usa `requestChecksumCalculation: "WHEN_REQUIRED"` e `responseChecksumValidation: "WHEN_REQUIRED"` (per `videos/TD-01`, `library-refs.md` → `@aws-sdk/client-s3`)
-2. Criar `src/storage/storage.service.ts` com `createMultipartUpload`, `presignUploadPart`, `listParts`, `completeMultipartUpload` (ordena `Parts` por `PartNumber` ascendente), `abortMultipartUpload` (per `videos/TD-04`, `videos/TD-05`)
-3. Acrescentar ao `StorageService` `headObject`, `putObject` (stream), `downloadToFile`, `deletePrefix` e `presignGet(key, { contentDisposition? })` com `getSignedUrl(client, command, { expiresIn })` (per `videos/TD-09`, `library-refs.md` → `@aws-sdk/s3-request-presigner`)
-4. Criar `src/storage/video-storage-keys.ts` com as chaves derivadas `videos/{id}/original`, `videos/{id}/processed.mp4`, `videos/{id}/thumbnail.jpg` (per `videos/TD-01`)
+1. Criar `src/storage/storage.module.ts` com dois providers `S3Client` construídos a partir de `storageConfig` (`@Inject(storageConfig.KEY)`): `STORAGE_INTERNAL_CLIENT` (`endpoint` interno) e `STORAGE_PRESIGN_CLIENT` (`publicEndpoint`), ambos com `forcePathStyle: true`; o cliente de presign usa `requestChecksumCalculation: "WHEN_REQUIRED"` e `responseChecksumValidation: "WHEN_REQUIRED"` (per `phase-03-videos/TD-01`, `library-refs.md` → `@aws-sdk/client-s3`)
+2. Criar `src/storage/storage.service.ts` com `createMultipartUpload`, `presignUploadPart`, `listParts`, `completeMultipartUpload` (ordena `Parts` por `PartNumber` ascendente), `abortMultipartUpload` (per `phase-03-videos/TD-04`, `phase-03-videos/TD-05`)
+3. Acrescentar ao `StorageService` `headObject`, `putObject` (stream), `downloadToFile`, `deletePrefix` e `presignGet(key, { contentDisposition? })` com `getSignedUrl(client, command, { expiresIn })` (per `phase-03-videos/TD-09`, `library-refs.md` → `@aws-sdk/s3-request-presigner`)
+4. Criar `src/storage/video-storage-keys.ts` com as chaves derivadas `videos/{id}/original`, `videos/{id}/processed.mp4`, `videos/{id}/thumbnail.jpg` (per `phase-03-videos/TD-01`)
 
 **Tests:**
 
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
 | `StorageModule` | Unit: compilation test | `src/storage/storage.module.spec.ts` |
-| `StorageService` | Integration: multipart round-trip contra MinIO real com prefixo de chave por suíte; URL pré-assinada usa o host público; GET pré-assinado responde `206` a `Range` (per `videos/TD-11`) | `src/storage/storage.service.integration-spec.ts` |
+| `StorageService` | Integration: multipart round-trip contra MinIO real com prefixo de chave por suíte; URL pré-assinada usa o host público; GET pré-assinado responde `206` a `Range` (per `phase-03-videos/TD-11`) | `src/storage/storage.service.integration-spec.ts` |
 | `videoStorageKeys` | Unit: formato das chaves | `src/storage/video-storage-keys.spec.ts` |
 
 **Dependencies:** SI-03.1 — MinIO, bucket e `storageConfig` precisam existir
@@ -87,10 +87,10 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/videos/entities/video.entity.ts` com os campos, tipos e constraints de `### Data Model → Video` (enum `video_status_enum` com `draft`, `processing`, `ready`, `failed`, default `draft`) (per `videos/TD-12`, `videos/TD-06`)
+1. Criar `src/videos/entities/video.entity.ts` com os campos, tipos e constraints de `### Data Model → Video` (enum `video_status_enum` com `draft`, `processing`, `ready`, `failed`, default `draft`) (per `phase-03-videos/TD-12`, `phase-03-videos/TD-06`)
 2. Adicionar a relação `@ManyToOne(() => Channel)` em `Video` (`channel_id`) e `@OneToMany(() => Video)` em `src/channels/entities/channel.entity.ts`
 3. Gerar a migration via `npm run migration:generate` (tabela, enum, unique em `public_id`, índices em `channel_id` e em (`status`, `created_at`)) e rodá-la com `migration:run` (per `.claude/rules/typeorm-migrations.md`)
-4. Criar `src/videos/public-id.util.ts` — `generatePublicId()` com `crypto.randomBytes` codificado em base64url de 11 caracteres (per `videos/TD-06`)
+4. Criar `src/videos/public-id.util.ts` — `generatePublicId()` com `crypto.randomBytes` codificado em base64url de 11 caracteres (per `phase-03-videos/TD-06`)
 5. Criar `src/videos/videos.module.ts` com `TypeOrmModule.forFeature([Video])`, registrá-lo no `AppModule`, e incluir `Video` e a nova migration nos helpers de teste (`ALL_ENTITIES`, `cleanAllTables`, `migrations.integration-spec.ts` — tabela `videos` e enum `video_status_enum` em `MANAGED_TABLES`/`MANAGED_ENUM_TYPES`)
 
 **Tests:**
@@ -119,9 +119,9 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/queue/queue.module.ts` com `BullModule.forRootAsync({ inject: [queueConfig.KEY], useFactory })` usando `connection: { host, port }` e `BullModule.registerQueue` para `video-processing` e `video-maintenance` (per `videos/TD-02`, `library-refs.md` → `@nestjs/bullmq`)
-2. Criar `src/queue/queue.constants.ts` com os nomes das filas e dos jobs (`video-processing`/`process-video`, `video-maintenance`/`sweep-abandoned-uploads`) e as opções padrão `attempts: 3`, `backoff: { type: 'exponential', delay: 30_000 }` (per `videos/TD-12`)
-3. Criar `src/queue/video-processing.producer.ts` — `enqueue(videoId)` via `@InjectQueue('video-processing')` com `jobId = videoId` e payload `{ videoId }` (per `videos/TD-12`, `### Events/Messages → video-processing → process-video`)
+1. Criar `src/queue/queue.module.ts` com `BullModule.forRootAsync({ inject: [queueConfig.KEY], useFactory })` usando `connection: { host, port }` e `BullModule.registerQueue` para `video-processing` e `video-maintenance` (per `phase-03-videos/TD-02`, `library-refs.md` → `@nestjs/bullmq`)
+2. Criar `src/queue/queue.constants.ts` com os nomes das filas e dos jobs (`video-processing`/`process-video`, `video-maintenance`/`sweep-abandoned-uploads`) e as opções padrão `attempts: 3`, `backoff: { type: 'exponential', delay: 30_000 }` (per `phase-03-videos/TD-12`)
+3. Criar `src/queue/video-processing.producer.ts` — `enqueue(videoId)` via `@InjectQueue('video-processing')` com `jobId = videoId` e payload `{ videoId }` (per `phase-03-videos/TD-12`, `### Events/Messages → video-processing → process-video`)
 4. Acrescentar `removeFailedJob(videoId)` ao produtor (usado pelo reprocesso para liberar o `jobId`)
 
 **Tests:**
@@ -129,7 +129,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 | Artifact | Layer | Test file |
 |----------|-------|-----------|
 | `QueueModule` | Unit: compilation test | `src/queue/queue.module.spec.ts` |
-| `VideoProcessingProducer` | Integration: Redis real com fila isolada por suíte; `enqueue` duas vezes com o mesmo `videoId` gera um único job; job criado com `attempts` e `backoff` esperados (per `videos/TD-11`) | `src/queue/video-processing.producer.integration-spec.ts` |
+| `VideoProcessingProducer` | Integration: Redis real com fila isolada por suíte; `enqueue` duas vezes com o mesmo `videoId` gera um único job; job criado com `attempts` e `backoff` esperados (per `phase-03-videos/TD-11`) | `src/queue/video-processing.producer.integration-spec.ts` |
 
 **Dependencies:** SI-03.1 — Redis e `queueConfig` precisam existir
 
@@ -149,10 +149,10 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 **Technical actions:**
 
 1. Adicionar a `src/common/exceptions/domain.exception.ts` as exceções `VideoNotFoundException` (`VIDEO_NOT_FOUND`, 404), `VideoNotInDraftException` (`VIDEO_NOT_IN_DRAFT`, 409), `FileTooLargeException` (`FILE_TOO_LARGE`, 413) e `UploadCompletionFailedException` (`UPLOAD_COMPLETION_FAILED`, 422) (per `### Error Catalog`, `phase-02-auth/TD-07`)
-2. Criar `src/videos/videos.service.ts` com `initiate(userId, { filename, mime_type, size })`: resolve o canal do usuário, gera `public_id` com retry em violação de unicidade (SAVEPOINT por tentativa, per `.claude/rules/typeorm-queries.md`), chama `createMultipartUpload` na chave `videos/{id}/original` e persiste o rascunho com `upload_id`; retorna `part_size` e `part_count` (per `videos/TD-05`, `videos/TD-06`)
-3. Implementar `findOwnedByPublicId(userId, publicId)` (lança `VideoNotFoundException` para inexistente ou de outro canal), `presignParts` e `listParts`, ambos exigindo `status = draft` (per `videos/TD-09` revision, `videos/TD-04`)
-4. Implementar `complete(userId, publicId, parts)`: `completeMultipartUpload` (rejeição do storage → `UploadCompletionFailedException`, vídeo permanece `draft`), `headObject` — acima de 10 GiB apaga o objeto, grava `status = failed` com `processing_error_code = FILE_TOO_LARGE` e lança `FileTooLargeException` (per `videos/TD-08`)
-5. No sucesso de `complete`, update condicional `draft → processing` com `upload_id = null` (`WHERE status = 'draft'`, zero linhas → `VideoNotInDraftException`) seguido de `VideoProcessingProducer.enqueue(video.id)` (per `videos/TD-12`, `videos/TD-05`)
+2. Criar `src/videos/videos.service.ts` com `initiate(userId, { filename, mime_type, size })`: resolve o canal do usuário, gera `public_id` com retry em violação de unicidade (SAVEPOINT por tentativa, per `.claude/rules/typeorm-queries.md`), chama `createMultipartUpload` na chave `videos/{id}/original` e persiste o rascunho com `upload_id`; retorna `part_size` e `part_count` (per `phase-03-videos/TD-05`, `phase-03-videos/TD-06`)
+3. Implementar `findOwnedByPublicId(userId, publicId)` (lança `VideoNotFoundException` para inexistente ou de outro canal), `presignParts` e `listParts`, ambos exigindo `status = draft` (per `phase-03-videos/TD-09` revision, `phase-03-videos/TD-04`)
+4. Implementar `complete(userId, publicId, parts)`: `completeMultipartUpload` (rejeição do storage → `UploadCompletionFailedException`, vídeo permanece `draft`), `headObject` — acima de 10 GiB apaga o objeto, grava `status = failed` com `processing_error_code = FILE_TOO_LARGE` e lança `FileTooLargeException` (per `phase-03-videos/TD-08`)
+5. No sucesso de `complete`, update condicional `draft → processing` com `upload_id = null` (`WHERE status = 'draft'`, zero linhas → `VideoNotInDraftException`) seguido de `VideoProcessingProducer.enqueue(video.id)` (per `phase-03-videos/TD-12`, `phase-03-videos/TD-05`)
 
 **Tests:**
 
@@ -183,7 +183,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/videos/dto/initiate-upload.dto.ts` com `filename` (1–255), `mime_type` (`@IsIn` com `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska`) e `size` (inteiro, 1 a 10737418240) via class-validator (per `### API Contracts → POST /videos`, `videos/TD-08`, `phase-02-auth/TD-06`)
+1. Criar `src/videos/dto/initiate-upload.dto.ts` com `filename` (1–255), `mime_type` (`@IsIn` com `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska`) e `size` (inteiro, 1 a 10737418240) via class-validator (per `### API Contracts → POST /videos`, `phase-03-videos/TD-08`, `phase-02-auth/TD-06`)
 2. Criar `src/videos/videos.controller.ts` (`@Controller('videos')`) com o handler `POST /videos` delegando a `VideosService.initiate` e respondendo `201` com `public_id`, `status`, `upload_id`, `part_size`, `part_count` (per `### API Contracts → POST /videos`)
 3. Registrar o controller no `VideosModule` com decorators Swagger de resposta para o contrato aparecer no OpenAPI (per `openapi-docs-nestjs/TD-01`)
 
@@ -211,7 +211,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 **Technical actions:**
 
 1. Criar `src/videos/dto/presign-parts.dto.ts` com `part_numbers` (array de 1–100 inteiros ≥ 1) (per `### API Contracts → POST /videos/:publicId/upload/parts`)
-2. Adicionar o handler ao `VideosController` delegando a `VideosService.presignParts`, respondendo `200` com `parts: [{ part_number, url }]` e `expires_in` (per `videos/TD-04`)
+2. Adicionar o handler ao `VideosController` delegando a `VideosService.presignParts`, respondendo `200` com `parts: [{ part_number, url }]` e `expires_in` (per `phase-03-videos/TD-04`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -236,7 +236,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Adicionar o handler ao `VideosController` delegando a `VideosService.listParts`, respondendo `200` com `parts: [{ part_number, etag, size }]` (per `### API Contracts → GET /videos/:publicId/upload/parts`, `videos/TD-04`)
+1. Adicionar o handler ao `VideosController` delegando a `VideosService.listParts`, respondendo `200` com `parts: [{ part_number, etag, size }]` (per `### API Contracts → GET /videos/:publicId/upload/parts`, `phase-03-videos/TD-04`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -261,7 +261,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 **Technical actions:**
 
 1. Criar `src/videos/dto/complete-upload.dto.ts` com `parts` (1–10000 itens `{ part_number, etag }`, `@ValidateNested`) (per `### API Contracts → POST /videos/:publicId/upload/complete`)
-2. Adicionar o handler ao `VideosController` delegando a `VideosService.complete`, respondendo `200` com `public_id` e `status: "processing"` (per `videos/TD-05`)
+2. Adicionar o handler ao `VideosController` delegando a `VideosService.complete`, respondendo `200` com `public_id` e `status: "processing"` (per `phase-03-videos/TD-05`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -282,11 +282,11 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Instalar `ffmpeg` (pacote Debian, inclui `ffprobe`) em `nestjs-project/Dockerfile.dev` (per `videos/TD-10`)
-2. Criar `src/media/process-runner.ts` — executa um binário via `child_process.spawn` com timeout, captura de `stderr` e erro tipado em exit code ≠ 0 (per `videos/TD-10`)
-3. Criar `src/media/ffmpeg.service.ts` com `probe(path)`: `ffprobe -print_format json -show_streams -show_format`, convertido num `ProbeResult` tipado (`duration`, `width`, `height`, `video_codec`, `audio_codec`, `container`, `hasVideoStream`) (per `videos/TD-10`, `videos/TD-12` revision)
-4. Implementar `normalize(input, output, probe)`: remux com `-c copy -movflags +faststart` quando já é MP4 H.264/AAC; caso contrário transcodifica para H.264/AAC com `+faststart` (per `videos/TD-07`)
-5. Implementar `extractThumbnail(input, output, duration)`: offset de 10% da duração com mínimo de 1 s (frame 0 se a duração for menor que 1 s), escala para 1280 px de largura mantendo proporção, saída JPEG (per `videos/TD-10` revision)
+1. Instalar `ffmpeg` (pacote Debian, inclui `ffprobe`) em `nestjs-project/Dockerfile.dev` (per `phase-03-videos/TD-10`)
+2. Criar `src/media/process-runner.ts` — executa um binário via `child_process.spawn` com timeout, captura de `stderr` e erro tipado em exit code ≠ 0 (per `phase-03-videos/TD-10`)
+3. Criar `src/media/ffmpeg.service.ts` com `probe(path)`: `ffprobe -print_format json -show_streams -show_format`, convertido num `ProbeResult` tipado (`duration`, `width`, `height`, `video_codec`, `audio_codec`, `container`, `hasVideoStream`) (per `phase-03-videos/TD-10`, `phase-03-videos/TD-12` revision)
+4. Implementar `normalize(input, output, probe)`: remux com `-c copy -movflags +faststart` quando já é MP4 H.264/AAC; caso contrário transcodifica para H.264/AAC com `+faststart` (per `phase-03-videos/TD-07`)
+5. Implementar `extractThumbnail(input, output, duration)`: offset de 10% da duração com mínimo de 1 s (frame 0 se a duração for menor que 1 s), escala para 1280 px de largura mantendo proporção, saída JPEG (per `phase-03-videos/TD-10` revision)
 
 **Tests:**
 
@@ -313,10 +313,10 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/worker.module.ts` importando apenas o necessário ao processamento (`ConfigModule`, `TypeOrmModule.forRootAsync`, `StorageModule`, `QueueModule`, `TypeOrmModule.forFeature([Video])`, `MediaModule` com `FfmpegService`) — sem controllers nem guards HTTP (per `videos/TD-03`)
-2. Criar `src/main.worker.ts` com `NestFactory.createApplicationContext(WorkerModule)` e `app.enableShutdownHooks()` (per `videos/TD-03`, `library-refs.md` → `@nestjs/bullmq`)
+1. Criar `src/worker.module.ts` importando apenas o necessário ao processamento (`ConfigModule`, `TypeOrmModule.forRootAsync`, `StorageModule`, `QueueModule`, `TypeOrmModule.forFeature([Video])`, `MediaModule` com `FfmpegService`) — sem controllers nem guards HTTP (per `phase-03-videos/TD-03`)
+2. Criar `src/main.worker.ts` com `NestFactory.createApplicationContext(WorkerModule)` e `app.enableShutdownHooks()` (per `phase-03-videos/TD-03`, `library-refs.md` → `@nestjs/bullmq`)
 3. Adicionar os scripts `start:worker` e `start:worker:dev` ao `package.json` e garantir que `nest build` emita `main.worker.js`
-4. Adicionar ao `compose.yaml` o serviço `video-worker` (mesmo `Dockerfile.dev`, comando `npm run start:worker:dev`, mesmo `env_file`/environment, `depends_on` de `db`, `redis`, `minio`) (per `videos/TD-03`)
+4. Adicionar ao `compose.yaml` o serviço `video-worker` (mesmo `Dockerfile.dev`, comando `npm run start:worker:dev`, mesmo `env_file`/environment, `depends_on` de `db`, `redis`, `minio`) (per `phase-03-videos/TD-03`)
 5. Atualizar `nestjs-project/CLAUDE.md` (serviços `minio`, `redis`, `video-worker`; comando de readiness do Redis/MinIO; regra de que o worker não sobe junto com "subir o ambiente" a menos que pedido)
 
 **Tests:**
@@ -341,11 +341,11 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/media/video.processor.ts` (`@Processor('video-processing')`, `extends WorkerHost`): carrega o vídeo, sai cedo se `status ≠ processing`, baixa `videos/{id}/original` para um diretório temporário, roda `probe` e lança `UnrecoverableError` com `NO_VIDEO_STREAM`/`PROBE_FAILED` quando aplicável (per `videos/TD-12`, `library-refs.md` → `bullmq`)
-2. Na sequência: `normalize` → `putObject` em `videos/{id}/processed.mp4` → `extractThumbnail` → `putObject` em `videos/{id}/thumbnail.jpg` (chaves determinísticas, sobrescritas em reprocesso), limpando o diretório temporário em `finally` (per `videos/TD-07`, `videos/TD-10`, `videos/TD-01`)
-3. Persistir `duration`, `width`, `height`, `video_codec`, `audio_codec`, `file_size`, `container` e `status = ready` num update condicional `WHERE status = 'processing'` (per `videos/TD-12` revision)
+1. Criar `src/media/video.processor.ts` (`@Processor('video-processing')`, `extends WorkerHost`): carrega o vídeo, sai cedo se `status ≠ processing`, baixa `videos/{id}/original` para um diretório temporário, roda `probe` e lança `UnrecoverableError` com `NO_VIDEO_STREAM`/`PROBE_FAILED` quando aplicável (per `phase-03-videos/TD-12`, `library-refs.md` → `bullmq`)
+2. Na sequência: `normalize` → `putObject` em `videos/{id}/processed.mp4` → `extractThumbnail` → `putObject` em `videos/{id}/thumbnail.jpg` (chaves determinísticas, sobrescritas em reprocesso), limpando o diretório temporário em `finally` (per `phase-03-videos/TD-07`, `phase-03-videos/TD-10`, `phase-03-videos/TD-01`)
+3. Persistir `duration`, `width`, `height`, `video_codec`, `audio_codec`, `file_size`, `container` e `status = ready` num update condicional `WHERE status = 'processing'` (per `phase-03-videos/TD-12` revision)
 4. Classificar erros: falhas de storage → `STORAGE_UNAVAILABLE`, ffmpeg de normalização → `TRANSCODE_FAILED`, de thumbnail → `THUMBNAIL_FAILED` — relançados para consumir retries (per `### Error Catalog → processing_error_code`)
-5. Implementar `@OnWorkerEvent('failed')`: quando o erro é `UnrecoverableError` ou `job.attemptsMade >= job.opts.attempts`, update condicional para `status = failed` com `processing_error_code`, `processing_error_message` (curto, sem stack) e `processing_failed_at`; registrar o processor no `WorkerModule` (per `videos/TD-12`)
+5. Implementar `@OnWorkerEvent('failed')`: quando o erro é `UnrecoverableError` ou `job.attemptsMade >= job.opts.attempts`, update condicional para `status = failed` com `processing_error_code`, `processing_error_message` (curto, sem stack) e `processing_failed_at`; registrar o processor no `WorkerModule` (per `phase-03-videos/TD-12`)
 
 **Tests:**
 
@@ -373,9 +373,9 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 **Technical actions:**
 
 1. Adicionar a `src/common/exceptions/domain.exception.ts` as exceções `VideoNotReadyException` (`VIDEO_NOT_READY`, 409) e `VideoNotReprocessableException` (`VIDEO_NOT_REPROCESSABLE`, 409) (per `### Error Catalog`)
-2. Implementar `VideosService.getOwned(userId, publicId)` mapeando para a resposta de `GET /videos/:publicId` (sem `id` interno) (per `### API Contracts → GET /videos/:publicId`, `videos/TD-06`)
-3. Implementar `getMediaUrls(userId, publicId)`: exige `ready`; `presignGet` de `processed.mp4` (stream), `thumbnail.jpg` e `processed.mp4` com `ResponseContentDisposition: attachment; filename="{original_filename base}.mp4"` (download) (per `videos/TD-09`, `videos/TD-07`)
-4. Implementar `reprocess(userId, publicId)`: exige `failed` e `processing_error_code ≠ 'UPLOAD_ABANDONED'`; `VideoProcessingProducer.removeFailedJob(id)`, update condicional `failed → processing` limpando os campos de erro, e `enqueue(id)` (per `videos/TD-12`)
+2. Implementar `VideosService.getOwned(userId, publicId)` mapeando para a resposta de `GET /videos/:publicId` (sem `id` interno) (per `### API Contracts → GET /videos/:publicId`, `phase-03-videos/TD-06`)
+3. Implementar `getMediaUrls(userId, publicId)`: exige `ready`; `presignGet` de `processed.mp4` (stream), `thumbnail.jpg` e `processed.mp4` com `ResponseContentDisposition: attachment; filename="{original_filename base}.mp4"` (download) (per `phase-03-videos/TD-09`, `phase-03-videos/TD-07`)
+4. Implementar `reprocess(userId, publicId)`: exige `failed` e `processing_error_code ≠ 'UPLOAD_ABANDONED'`; `VideoProcessingProducer.removeFailedJob(id)`, update condicional `failed → processing` limpando os campos de erro, e `enqueue(id)` (per `phase-03-videos/TD-12`)
 
 **Tests:**
 
@@ -407,7 +407,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Adicionar o handler ao `VideosController` delegando a `VideosService.getOwned`, respondendo `200` com o shape de `### API Contracts → GET /videos/:publicId` e decorators Swagger de resposta (per `videos/TD-12`)
+1. Adicionar o handler ao `VideosController` delegando a `VideosService.getOwned`, respondendo `200` com o shape de `### API Contracts → GET /videos/:publicId` e decorators Swagger de resposta (per `phase-03-videos/TD-12`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -432,7 +432,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Adicionar o handler ao `VideosController` delegando a `VideosService.getMediaUrls`, respondendo `200` com `stream_url`, `thumbnail_url`, `download_url` e `expires_in` (per `### API Contracts → GET /videos/:publicId/media`, `videos/TD-09`)
+1. Adicionar o handler ao `VideosController` delegando a `VideosService.getMediaUrls`, respondendo `200` com `stream_url`, `thumbnail_url`, `download_url` e `expires_in` (per `### API Contracts → GET /videos/:publicId/media`, `phase-03-videos/TD-09`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -457,7 +457,7 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Adicionar o handler ao `VideosController` delegando a `VideosService.reprocess`, respondendo `202` com `public_id` e `status: "processing"` (per `### API Contracts → POST /videos/:publicId/reprocess`, `videos/TD-12`)
+1. Adicionar o handler ao `VideosController` delegando a `VideosService.reprocess`, respondendo `202` com `public_id` e `status: "processing"` (per `### API Contracts → POST /videos/:publicId/reprocess`, `phase-03-videos/TD-12`)
 
 **Tests:** _(empty — controller sem unit test; comportamento HTTP coberto pela spec E2E de /plan-test-specs)_
 
@@ -478,9 +478,9 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Criar `src/media/abandoned-upload.sweeper.ts` (`@Processor('video-maintenance')`, `WorkerHost`) que seleciona vídeos `draft` com `created_at` mais antigo que `uploadTtlHours` (per `videos/TD-12`, `### Events/Messages → video-maintenance → sweep-abandoned-uploads`)
-2. Para cada vídeo: `abortMultipartUpload` quando houver `upload_id`, `deletePrefix('videos/{id}/')` e update condicional `WHERE status = 'draft'` para `status = failed`, `processing_error_code = 'UPLOAD_ABANDONED'`, `processing_failed_at = now()` — tolerando upload/objetos já inexistentes (per `videos/TD-12`, `videos/TD-01`)
-3. Registrar no startup do worker o job recorrente horário `sweep-abandoned-uploads` usando o agendador de jobs da BullMQ — confirmar a API atual via context7 antes de implementar (não está em `library-refs.md`) — e adicionar o sweeper ao `WorkerModule` (per `videos/TD-02`)
+1. Criar `src/media/abandoned-upload.sweeper.ts` (`@Processor('video-maintenance')`, `WorkerHost`) que seleciona vídeos `draft` com `created_at` mais antigo que `uploadTtlHours` (per `phase-03-videos/TD-12`, `### Events/Messages → video-maintenance → sweep-abandoned-uploads`)
+2. Para cada vídeo: `abortMultipartUpload` quando houver `upload_id`, `deletePrefix('videos/{id}/')` e update condicional `WHERE status = 'draft'` para `status = failed`, `processing_error_code = 'UPLOAD_ABANDONED'`, `processing_failed_at = now()` — tolerando upload/objetos já inexistentes (per `phase-03-videos/TD-12`, `phase-03-videos/TD-01`)
+3. Registrar no startup do worker o job recorrente horário `sweep-abandoned-uploads` usando o agendador de jobs da BullMQ — confirmar a API atual via context7 antes de implementar (não está em `library-refs.md`) — e adicionar o sweeper ao `WorkerModule` (per `phase-03-videos/TD-02`)
 
 **Tests:**
 
@@ -507,9 +507,9 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 **Technical actions:**
 
-1. Rodar `npm run openapi:export` dentro do container `nestjs-api` e commitar `nestjs-project/openapi.json` com os sete endpoints de vídeo (per `openapi-docs-nestjs/TD-02`, `videos/TD-05` revision)
-2. Rodar `scripts/sync-openapi.sh` na raiz do repositório para copiar o spec para `next-frontend/openapi.json`, e `npm run openapi:types` no `next-frontend` para regenerar `next-frontend/lib/api/types.gen.ts`; commitar os dois (per `next-frontend-openapi-typing/TD-02`, `next-frontend-openapi-typing/TD-03`, `videos/TD-05` revision)
-3. Atualizar `next-frontend/CLAUDE.md` § "Talking to the NestJS API": registrar a exceção ao BFF estrito — somente bytes de mídia (PUT de partes multipart e GET de streaming/thumbnail/download) vão navegador ↔ storage via URLs pré-assinadas; toda chamada de API continua pelos Route Handlers — substituindo a nota "Media streaming will eventually come from Object Storage — TBD" (per `videos/TD-04` revision)
+1. Rodar `npm run openapi:export` dentro do container `nestjs-api` e commitar `nestjs-project/openapi.json` com os sete endpoints de vídeo (per `openapi-docs-nestjs/TD-02`, `phase-03-videos/TD-05` revision)
+2. Rodar `scripts/sync-openapi.sh` na raiz do repositório para copiar o spec para `next-frontend/openapi.json`, e `npm run openapi:types` no `next-frontend` para regenerar `next-frontend/lib/api/types.gen.ts`; commitar os dois (per `next-frontend-openapi-typing/TD-02`, `next-frontend-openapi-typing/TD-03`, `phase-03-videos/TD-05` revision)
+3. Atualizar `next-frontend/CLAUDE.md` § "Talking to the NestJS API": registrar a exceção ao BFF estrito — somente bytes de mídia (PUT de partes multipart e GET de streaming/thumbnail/download) vão navegador ↔ storage via URLs pré-assinadas; toda chamada de API continua pelos Route Handlers — substituindo a nota "Media streaming will eventually come from Object Storage — TBD" (per `phase-03-videos/TD-04` revision)
 
 **Tests:**
 
@@ -537,38 +537,38 @@ Deliver the video upload and processing pipeline: an S3-compatible storage servi
 
 | Field | Type | Constraints |
 |-------|------|-------------|
-| id | uuid | PK, generated (internal only — never exposed in URLs, per videos/TD-06) |
-| public_id | varchar(11) | unique, not null — random base64url, generated at pre-registration; retry on unique violation (videos/TD-06) |
+| id | uuid | PK, generated (internal only — never exposed in URLs, per phase-03-videos/TD-06) |
+| public_id | varchar(11) | unique, not null — random base64url, generated at pre-registration; retry on unique violation (phase-03-videos/TD-06) |
 | channel_id | uuid | FK → `channels.id`, not null — owner channel |
-| status | enum `video_status_enum` (`draft`, `processing`, `ready`, `failed`) | not null, default `draft` (videos/TD-12, Decision C) |
+| status | enum `video_status_enum` (`draft`, `processing`, `ready`, `failed`) | not null, default `draft` (phase-03-videos/TD-12, Decision C) |
 | original_filename | varchar(255) | not null — filename declared at initiate |
 | mime_type | varchar(64) | not null — declared MIME, validated against the TD-08 allowlist |
-| declared_size | bigint | not null — bytes declared at initiate, ≤ 10 GiB (videos/TD-08) |
-| upload_id | varchar(255) | nullable — S3 multipart `UploadId`; set at initiate, cleared after complete or abort (videos/TD-04, TD-05) |
-| duration | numeric(10,3) | nullable — seconds; set on `processing → ready` (videos/TD-12 revision) |
+| declared_size | bigint | not null — bytes declared at initiate, ≤ 10 GiB (phase-03-videos/TD-08) |
+| upload_id | varchar(255) | nullable — S3 multipart `UploadId`; set at initiate, cleared after complete or abort (phase-03-videos/TD-04, TD-05) |
+| duration | numeric(10,3) | nullable — seconds; set on `processing → ready` (phase-03-videos/TD-12 revision) |
 | width | integer | nullable — set on `processing → ready` |
 | height | integer | nullable — set on `processing → ready` |
 | video_codec | varchar(32) | nullable — set on `processing → ready` |
 | audio_codec | varchar(32) | nullable — null also for videos without audio |
 | file_size | bigint | nullable — bytes of the processed file; set on `processing → ready` |
 | container | varchar(64) | nullable — format name; set on `processing → ready` |
-| processing_error_code | varchar(64) | nullable — set only on definitive failure (videos/TD-12) |
-| processing_error_message | text | nullable — short human-readable detail, no stack traces (videos/TD-12) |
-| processing_failed_at | timestamptz | nullable (videos/TD-12) |
+| processing_error_code | varchar(64) | nullable — set only on definitive failure (phase-03-videos/TD-12) |
+| processing_error_message | text | nullable — short human-readable detail, no stack traces (phase-03-videos/TD-12) |
+| processing_failed_at | timestamptz | nullable (phase-03-videos/TD-12) |
 | created_at | timestamptz | default now() |
 | updated_at | timestamptz | default now(), updated on change |
 
 **Relations:** `Channel` has many `Video` (one-to-many via `channel_id`); ownership is resolved as `video.channel.user_id = <authenticated user id>`.
-**Indexes:** unique on `public_id`; index on `channel_id`; index on (`status`, `created_at`) for the abandoned-upload sweeper (videos/TD-12).
-**Object storage keys (not columns, derived from `id`, per videos/TD-01):** `videos/{id}/original`, `videos/{id}/processed.mp4`, `videos/{id}/thumbnail.jpg` in a single bucket.
+**Indexes:** unique on `public_id`; index on `channel_id`; index on (`status`, `created_at`) for the abandoned-upload sweeper (phase-03-videos/TD-12).
+**Object storage keys (not columns, derived from `id`, per phase-03-videos/TD-01):** `videos/{id}/original`, `videos/{id}/processed.mp4`, `videos/{id}/thumbnail.jpg` in a single bucket.
 
 ### API Contracts
 
-All endpoints require a valid access token (global JWT guard, no `@Public()`), resolve the video by `public_id`, and are owner-scoped (videos/TD-09 revision). Errors use the inherited `{ statusCode, error, message }` envelope (phase-02-auth/TD-07).
+All endpoints require a valid access token (global JWT guard, no `@Public()`), resolve the video by `public_id`, and are owner-scoped (phase-03-videos/TD-09 revision). Errors use the inherited `{ statusCode, error, message }` envelope (phase-02-auth/TD-07).
 
 #### POST /videos (SI-03.6)
 
-Pre-registers the video as `draft` and initiates the S3 multipart upload (videos/TD-05, TD-04).
+Pre-registers the video as `draft` and initiates the S3 multipart upload (phase-03-videos/TD-05, TD-04).
 
 **Request headers:**
 - Content-Type: application/json
@@ -576,8 +576,8 @@ Pre-registers the video as `draft` and initiates the S3 multipart upload (videos
 
 **Request body:**
 - filename: string, required — 1–255 characters
-- mime_type: string, required — one of `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska` (videos/TD-08)
-- size: integer, required — bytes, 1 to 10737418240 (10 GiB) (videos/TD-08)
+- mime_type: string, required — one of `video/mp4`, `video/quicktime`, `video/webm`, `video/x-matroska` (phase-03-videos/TD-08)
+- size: integer, required — bytes, 1 to 10737418240 (10 GiB) (phase-03-videos/TD-08)
 
 **Response 201:**
 - public_id: string (11 chars)
@@ -594,7 +594,7 @@ Pre-registers the video as `draft` and initiates the S3 multipart upload (videos
 
 #### POST /videos/:publicId/upload/parts (SI-03.7)
 
-Issues presigned `UploadPart` URLs signed with the browser-reachable storage endpoint (videos/TD-01, TD-04).
+Issues presigned `UploadPart` URLs signed with the browser-reachable storage endpoint (phase-03-videos/TD-01, TD-04).
 
 **Request body:**
 - part_numbers: integer[], required — 1–100 entries, each 1..`part_count`
@@ -612,7 +612,7 @@ Issues presigned `UploadPart` URLs signed with the browser-reachable storage end
 
 #### GET /videos/:publicId/upload/parts (SI-03.8)
 
-Lists parts already stored (`ListParts`) so the client can resume (videos/TD-04).
+Lists parts already stored (`ListParts`) so the client can resume (phase-03-videos/TD-04).
 
 **Response 200:**
 - parts: `[{ part_number: integer, etag: string, size: integer }]`
@@ -625,7 +625,7 @@ Lists parts already stored (`ListParts`) so the client can resume (videos/TD-04)
 
 #### POST /videos/:publicId/upload/complete (SI-03.9)
 
-Completes the multipart upload, checks the real size with `HeadObject`, moves `draft → processing` and enqueues processing (videos/TD-05, TD-08, TD-12).
+Completes the multipart upload, checks the real size with `HeadObject`, moves `draft → processing` and enqueues processing (phase-03-videos/TD-05, TD-08, TD-12).
 
 **Request body:**
 - parts: `[{ part_number: integer, etag: string }]`, required — 1..10000 entries (server sorts ascending by `part_number` before `CompleteMultipartUpload`)
@@ -669,7 +669,7 @@ Returns status and metadata.
 
 #### GET /videos/:publicId/media (SI-03.15)
 
-Issues short-lived presigned GET URLs for streaming (HTTP Range), thumbnail and download (videos/TD-09, TD-07).
+Issues short-lived presigned GET URLs for streaming (HTTP Range), thumbnail and download (phase-03-videos/TD-09, TD-07).
 
 **Response 200:**
 - stream_url: string — presigned GET of `videos/{id}/processed.mp4`
@@ -685,7 +685,7 @@ Issues short-lived presigned GET URLs for streaming (HTTP Range), thumbnail and 
 
 #### POST /videos/:publicId/reprocess (SI-03.16)
 
-Re-runs processing for a video that failed during processing (videos/TD-12 transition `failed → processing`).
+Re-runs processing for a video that failed during processing (phase-03-videos/TD-12 transition `failed → processing`).
 
 **Response 202:**
 - public_id: string
@@ -707,7 +707,7 @@ Re-runs processing for a video that failed during processing (videos/TD-12 trans
 | GET /videos/:publicId/media | ✗ (401) | ✗ (404 VIDEO_NOT_FOUND) | ✓ |
 | POST /videos/:publicId/reprocess | ✗ (401) | ✗ (404 VIDEO_NOT_FOUND) | ✓ |
 
-Non-owners get 404 (not 403) so a `public_id` never confirms another user's video exists. Public/anonymous access is out of this phase (videos/TD-09 revision → Phases 04/05).
+Non-owners get 404 (not 403) so a `public_id` never confirms another user's video exists. Public/anonymous access is out of this phase (phase-03-videos/TD-09 revision → Phases 04/05).
 
 ### Error Catalog
 
@@ -719,11 +719,11 @@ HTTP errors (inherited envelope `{ statusCode, error, message }`, phase-02-auth/
 | VIDEO_NOT_IN_DRAFT | 409 | Part presign, part listing or complete called when status ≠ `draft` |
 | VIDEO_NOT_READY | 409 | Media URLs requested while status ≠ `ready` |
 | VIDEO_NOT_REPROCESSABLE | 409 | Reprocess requested while status ≠ `failed`, or failure was `UPLOAD_ABANDONED` |
-| FILE_TOO_LARGE | 413 | `HeadObject` at complete reports more than 10 GiB (videos/TD-08) |
+| FILE_TOO_LARGE | 413 | `HeadObject` at complete reports more than 10 GiB (phase-03-videos/TD-08) |
 | UPLOAD_COMPLETION_FAILED | 422 | `CompleteMultipartUpload` rejected the part list (missing part / ETag mismatch) |
 | VALIDATION_ERROR | 400 | Request DTO validation failure (existing `ValidationExceptionFilter`) |
 
-Processing error codes (persisted in `processing_error_code` on definitive failure and exposed by `GET /videos/:publicId`; not HTTP errors — videos/TD-12):
+Processing error codes (persisted in `processing_error_code` on definitive failure and exposed by `GET /videos/:publicId`; not HTTP errors — phase-03-videos/TD-12):
 
 | processing_error_code | Set by | Trigger | Retried? |
 |-----------------------|--------|---------|----------|
@@ -745,12 +745,12 @@ Processing error codes (persisted in `processing_error_code` on definitive failu
 { "videoId": "uuid" }
 ```
 
-**Producer:** `VideosService` on `POST /videos/:publicId/upload/complete` and `POST /videos/:publicId/reprocess` (per `videos/TD-05`, `videos/TD-12`)
-**Consumer:** `VideoProcessor` (`@Processor('video-processing')`, `WorkerHost`) running in the `video-worker` container (per `videos/TD-02`, `videos/TD-03`)
+**Producer:** `VideosService` on `POST /videos/:publicId/upload/complete` and `POST /videos/:publicId/reprocess` (per `phase-03-videos/TD-05`, `phase-03-videos/TD-12`)
+**Consumer:** `VideoProcessor` (`@Processor('video-processing')`, `WorkerHost`) running in the `video-worker` container (per `phase-03-videos/TD-02`, `phase-03-videos/TD-03`)
 **Trigger:** the video moved `draft → processing` (upload completed) or `failed → processing` (reprocess)
-**Job options:** `jobId = videoId`; `attempts: 3`; `backoff: { type: 'exponential', delay: 30_000 }` (per `videos/TD-12`)
-**Processing steps:** ffprobe → (remux with `-movflags +faststart` if already H.264/AAC MP4, else transcode to H.264/AAC MP4) → write `processed.mp4` → extract thumbnail at 10% of duration (min 1 s; first frame if shorter than 1 s), JPEG 1280 px wide → write `thumbnail.jpg` → persist metadata and `status = ready` (per `videos/TD-07`, `videos/TD-10`, `videos/TD-12`)
-**Delivery semantics:** at-least-once (BullMQ); made effectively-once by `jobId` dedup, deterministic output keys and conditional `UPDATE … WHERE status = 'processing'` (per `videos/TD-12`)
+**Job options:** `jobId = videoId`; `attempts: 3`; `backoff: { type: 'exponential', delay: 30_000 }` (per `phase-03-videos/TD-12`)
+**Processing steps:** ffprobe → (remux with `-movflags +faststart` if already H.264/AAC MP4, else transcode to H.264/AAC MP4) → write `processed.mp4` → extract thumbnail at 10% of duration (min 1 s; first frame if shorter than 1 s), JPEG 1280 px wide → write `thumbnail.jpg` → persist metadata and `status = ready` (per `phase-03-videos/TD-07`, `phase-03-videos/TD-10`, `phase-03-videos/TD-12`)
+**Delivery semantics:** at-least-once (BullMQ); made effectively-once by `jobId` dedup, deterministic output keys and conditional `UPDATE … WHERE status = 'processing'` (per `phase-03-videos/TD-12`)
 
 #### video-maintenance → sweep-abandoned-uploads
 
@@ -760,10 +760,10 @@ Processing error codes (persisted in `processing_error_code` on definitive failu
 {}
 ```
 
-**Producer:** BullMQ repeatable job registered by the worker at startup (hourly) (per `videos/TD-12`, `videos/TD-02`)
+**Producer:** BullMQ repeatable job registered by the worker at startup (hourly) (per `phase-03-videos/TD-12`, `phase-03-videos/TD-02`)
 **Consumer:** `AbandonedUploadSweeper` in the `video-worker` container
 **Trigger:** schedule; selects `status = 'draft'` rows with `created_at` older than the upload TTL (config, default 24 h)
-**Effect per row:** `AbortMultipartUpload` (if `upload_id`), delete objects under `videos/{id}/`, set `status = failed`, `processing_error_code = UPLOAD_ABANDONED`, `processing_failed_at = now()`; row kept (per `videos/TD-12`)
+**Effect per row:** `AbortMultipartUpload` (if `upload_id`), delete objects under `videos/{id}/`, set `status = failed`, `processing_error_code = UPLOAD_ABANDONED`, `processing_failed_at = now()`; row kept (per `phase-03-videos/TD-12`)
 **Delivery semantics:** at-least-once; idempotent (conditional `WHERE status = 'draft'`, abort/delete tolerate missing upload/objects)
 
 ---

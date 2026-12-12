@@ -17,7 +17,7 @@ services:
       minio-init:
         condition: service_completed_successfully
 
-  # Second process of the application (videos/TD-03): same image and code,
+  # Second process of the application (phase-03-videos/TD-03): same image and code,
   # no HTTP port. Starts with the rest of the stack on `docker compose up -d`;
   # test suites use their own BullMQ prefix, so it never takes their jobs.
   video-worker:
@@ -57,7 +57,7 @@ services:
 
   # MinIO upstream images are no longer published (Community Edition archived);
   # pgsty/minio is the maintained community build of the same server. Pinned
-  # tag, never `latest` (videos/TD-01).
+  # tag, never `latest` (phase-03-videos/TD-01).
   minio:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     command: server /data --console-address ":9001"
@@ -66,7 +66,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${STORAGE_ACCESS_KEY_ID}
       MINIO_ROOT_PASSWORD: ${STORAGE_SECRET_ACCESS_KEY}
-      # Browser uploads parts and reads media directly (videos/TD-04, TD-09).
+      # Browser uploads parts and reads media directly (phase-03-videos/TD-04, TD-09).
       MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_CORS_ALLOW_ORIGIN:-http://localhost:3001}
     volumes:
       - minio-data:/data

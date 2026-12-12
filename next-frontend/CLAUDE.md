@@ -138,7 +138,7 @@ The concrete value of `API_URL` depends on Docker Compose topology (e.g., `http:
 
 #### Exception: media bytes go browser ↔ storage
 
-The strict BFF model has **one** scoped exception, for **media bytes only** (videos/TD-04 revision, TD-09). The browser transfers them directly to and from Object Storage (S3/MinIO) through short-lived **presigned URLs**:
+The strict BFF model has **one** scoped exception, for **media bytes only** (phase-03-videos/TD-04 revision, TD-09). The browser transfers them directly to and from Object Storage (S3/MinIO) through short-lived **presigned URLs**:
 
 - **Upload:** `PUT` of each multipart part to the presigned part URL.
 - **Playback and download:** `GET` of the presigned `stream_url` (HTTP Range), `thumbnail_url` and `download_url`, e.g. as a `<video>`/`<img>` `src` or a download link.

@@ -14,7 +14,7 @@ import { StorageModule } from './storage/storage.module';
 import { User } from './users/entities/user.entity';
 import { Video } from './videos/entities/video.entity';
 
-// Second process of the application (videos/TD-03): same code, no HTTP server,
+// Second process of the application (phase-03-videos/TD-03): same code, no HTTP server,
 // controllers or guards — only what video processing needs.
 @Module({
   imports: [

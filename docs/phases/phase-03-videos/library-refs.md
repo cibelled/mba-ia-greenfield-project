@@ -17,7 +17,7 @@ libs:
     context7_id: "/websites/bullmq_io"
     fetched_at: "2026-12-04T21:30:00-03:00"
 sources_mtime:
-  docs/decisions/technical-decisions-videos.md: "2026-12-04T21:24:35.847-03:00"
+  docs/decisions/technical-decisions-phase-03-videos.md: "2026-12-04T21:24:35.847-03:00"
 ---
 
 # Library References — phase-03-videos
@@ -26,7 +26,7 @@ Distilled from Context7 for the surfaces the phase-03 TDs use. Versions are the 
 
 ### @aws-sdk/client-s3
 
-Used by: videos/TD-01, TD-04, TD-09 (and TD-05/TD-12 sweeper).
+Used by: phase-03-videos/TD-01, TD-04, TD-09 (and TD-05/TD-12 sweeper).
 
 - **Client for MinIO (dev) / S3 (prod):** `new S3Client({ endpoint, region, credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true })`. `forcePathStyle` is the v3 name of v2's `s3ForcePathStyle`; MinIO needs `true` (bucket in the URL path). `endpoint` accepts a URL string, which overrides the rule-based endpoint resolution.
 - **Two clients, two endpoints (TD-01):** one client on the internal Compose host (`http://minio:9000`) for server-side calls; a second client on the browser-reachable endpoint used **only** to presign, since SigV4 signs the host.
@@ -37,7 +37,7 @@ Used by: videos/TD-01, TD-04, TD-09 (and TD-05/TD-12 sweeper).
 
 ### @aws-sdk/s3-request-presigner
 
-Used by: videos/TD-04 (part uploads), TD-09 (stream/thumbnail/download GETs).
+Used by: phase-03-videos/TD-04 (part uploads), TD-09 (stream/thumbnail/download GETs).
 
 - `getSignedUrl(client, command, { expiresIn })` — `expiresIn` in seconds, default 900. Works with any command, e.g. `new UploadPartCommand({ Bucket, Key, UploadId, PartNumber })` or `new GetObjectCommand({ Bucket, Key, ResponseContentDisposition })`.
 - Presigning runs the client's full middleware stack, so the client's checksum settings (see above) decide which `x-amz-*` headers end up in the URL.
@@ -45,7 +45,7 @@ Used by: videos/TD-04 (part uploads), TD-09 (stream/thumbnail/download GETs).
 
 ### @nestjs/bullmq
 
-Used by: videos/TD-02, TD-03, TD-12.
+Used by: phase-03-videos/TD-02, TD-03, TD-12.
 
 - **Root config:** `BullModule.forRootAsync({ imports: [ConfigModule], inject: [...], useFactory: (...) => ({ connection: { host, port } }) })`. Following the project convention, inject a namespaced `registerAs` config via `ConfigType<typeof queueConfig>` / `@Inject(queueConfig.KEY)` instead of a raw `ConfigService`. Options extend BullMQ `QueueOptions` (`connection`, `prefix`, `defaultJobOptions`).
 - **Queue registration:** `BullModule.registerQueue({ name: 'video-processing' })`. The name must match `@InjectQueue(name)` and `@Processor(name)`.
@@ -57,7 +57,7 @@ Used by: videos/TD-02, TD-03, TD-12.
 
 ### bullmq
 
-Used by: videos/TD-02, TD-12.
+Used by: phase-03-videos/TD-02, TD-12.
 
 - **Retry (TD-12):** `queue.add(name, data, { attempts: 3, backoff: { type: 'exponential', delay: 30_000 } })`. The wait before each retry is `2^(attempts-1) × delay`. Without `attempts` a failed job is not retried; without `backoff` it is retried immediately.
 - **Permanent failures:** `throw new UnrecoverableError('...')` from the processor moves the job straight to `failed`, ignoring `attempts`.
