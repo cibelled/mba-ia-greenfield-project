@@ -164,6 +164,58 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 - Each domain feature gets its own module (e.g., `UsersModule`, `VideosModule`) registered in `AppModule`
 - Controllers handle HTTP routing; Services hold business logic; both are scoped to their module
 
+## Videos (phase 03)
+
+Decisions: `docs/decisions/technical-decisions-phase-03-videos.md` (cited in code as `phase-03-videos/TD-NN`).
+
+### Modules
+
+| Module | Process | Responsibility |
+|---|---|---|
+| `VideosModule` (`src/videos/`) | API | `Video` entity, `VideosController`, `VideosService`: upload handshake, read, media URLs, reprocess |
+| `StorageModule` (`src/storage/`) | API + worker | `StorageService` over two `S3Client`s: `STORAGE_INTERNAL_CLIENT` (`STORAGE_ENDPOINT`, server-side I/O) and `STORAGE_PRESIGN_CLIENT` (`STORAGE_PUBLIC_ENDPOINT`, URLs handed to the browser) |
+| `QueueModule` (`src/queue/`) | API + worker | BullMQ root config (Redis, `QUEUE_PREFIX`), the `video-processing` and `video-maintenance` queues, `VideoProcessingProducer` |
+| `MediaModule` (`src/media/`) | worker | `FfmpegService` (ffprobe/ffmpeg via `ProcessRunner`) |
+| `WorkerModule` (`src/worker.module.ts`) | worker | Entry point `src/main.worker.ts`; registers `VideoProcessor` and `AbandonedUploadSweeper` |
+
+The API never runs FFmpeg; media bytes never pass through the API or the BFF (browser ↔ storage via presigned URLs, TD-04/TD-09).
+
+### Endpoints
+
+All require the access token. Only the owner (the video's channel owner) can see a video; anyone else gets `404 VIDEO_NOT_FOUND`.
+
+| Method | Path | Status | Purpose |
+|---|---|---|---|
+| `POST` | `/videos` | 201 | Validate MIME/size (≤ 10 GiB), create the `draft` row with a unique `public_id`, start the S3 multipart upload |
+| `POST` | `/videos/:publicId/upload/parts` | 200 | Presigned PUT URLs for part numbers (≤ 100 per request) |
+| `GET` | `/videos/:publicId/upload/parts` | 200 | Parts already stored (resume an interrupted upload) |
+| `POST` | `/videos/:publicId/upload/complete` | 200 | Complete the multipart upload, check the real size, `draft → processing`, enqueue the job |
+| `GET` | `/videos/:publicId` | 200 | Video details: status, metadata, error fields |
+| `GET` | `/videos/:publicId/media` | 200 | Presigned GET URLs for stream (HTTP Range), thumbnail and download (`Content-Disposition: attachment`); `409 VIDEO_NOT_READY` unless `ready` |
+| `POST` | `/videos/:publicId/reprocess` | 202 | `failed → processing` and re-enqueue; `409 VIDEO_NOT_REPROCESSABLE` for `UPLOAD_ABANDONED` / `FILE_TOO_LARGE` |
+
+After changing any of them, regenerate the contract (`npm run openapi:export`, then `bash scripts/sync-openapi.sh` from the repo root).
+
+### Status lifecycle (TD-12)
+
+`draft → processing → ready | failed`, one `status` column. Every transition is a conditional update (`WHERE status = <expected>`), so concurrent or repeated calls cannot skip a state.
+
+- `draft`: created by `POST /videos`; the multipart upload is open.
+- `processing`: set by `complete` (or `reprocess`); the job `process-video` has `jobId = videoId`, 3 attempts with exponential backoff.
+- `ready`: the worker stored `processed.mp4` and `thumbnail.jpg` and the metadata (`duration`, `width`, `height`, `video_codec`, `audio_codec`, `file_size`, `container`).
+- `failed`: `processing_error_code`, `processing_error_message` and `processing_failed_at` are set. Codes: `FILE_TOO_LARGE`, `NO_VIDEO_STREAM`, `PROBE_FAILED` (unrecoverable, no retry), `TRANSCODE_FAILED`, `THUMBNAIL_FAILED`, `STORAGE_UNAVAILABLE`, `UPLOAD_ABANDONED`, `PROCESSING_FAILED` (unclassified worker failure).
+- The sweeper (`sweep-abandoned-uploads`, cron `0 * * * *`) aborts drafts older than `UPLOAD_TTL_HOURS`, deletes their objects and marks them `failed` with `UPLOAD_ABANDONED`.
+
+### Storage (TD-01)
+
+One bucket (`STORAGE_BUCKET`; MinIO in dev, `minio-init` creates it), one prefix per video, keys built only by `videoStorageKeys` (`src/storage/video-storage-keys.ts`):
+
+- `videos/{id}/original`: the upload, kept so a failed video can be reprocessed (deleted only for `FILE_TOO_LARGE` and `UPLOAD_ABANDONED`)
+- `videos/{id}/processed.mp4`: H.264/AAC MP4 with faststart, streamed and downloaded (TD-07)
+- `videos/{id}/thumbnail.jpg`: frame at 10% of the duration (min 1 s), 1280 px wide (TD-10)
+
+Presigned URLs expire after `STORAGE_PRESIGN_TTL_SECONDS`. MinIO CORS allows the frontend origin (`MINIO_CORS_ALLOW_ORIGIN`).
+
 ## Code Conventions
 
 - **TypeScript:** `nodenext` module resolution, `ES2023` target, `strictNullChecks` on, `noImplicitAny` off
