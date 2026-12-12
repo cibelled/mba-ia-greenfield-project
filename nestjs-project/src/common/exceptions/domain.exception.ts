@@ -48,3 +48,51 @@ export class TokenReuseDetectedException extends DomainException {
     );
   }
 }
+
+export class VideoNotFoundException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_FOUND', 404, 'Video not found');
+  }
+}
+
+export class VideoNotInDraftException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_NOT_IN_DRAFT',
+      409,
+      'Video is no longer accepting upload operations',
+    );
+  }
+}
+
+export class FileTooLargeException extends DomainException {
+  constructor() {
+    super('FILE_TOO_LARGE', 413, 'Uploaded file exceeds the 10 GiB limit');
+  }
+}
+
+export class UploadCompletionFailedException extends DomainException {
+  constructor() {
+    super(
+      'UPLOAD_COMPLETION_FAILED',
+      422,
+      'Storage rejected the uploaded part list',
+    );
+  }
+}
+
+export class VideoNotReadyException extends DomainException {
+  constructor() {
+    super('VIDEO_NOT_READY', 409, 'Video has not finished processing');
+  }
+}
+
+export class VideoNotReprocessableException extends DomainException {
+  constructor() {
+    super(
+      'VIDEO_NOT_REPROCESSABLE',
+      409,
+      'Video cannot be sent to processing again',
+    );
+  }
+}

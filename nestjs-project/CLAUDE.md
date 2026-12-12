@@ -13,8 +13,14 @@ docker compose ps   # all services must show status "running"
 Then verify each infrastructure service is actually ready to accept connections — not just running:
 
 - **PostgreSQL:** `docker compose exec db pg_isready -U streamtube` — expect `accepting connections`
+- **Redis:** `docker compose exec redis redis-cli ping` — expect `PONG`
+- **MinIO:** `docker compose exec minio curl -sf http://localhost:9000/minio/health/live` — expect exit code 0; `minio-init` must show `Exited (0)` (bucket created)
 
 Only start the NestJS dev server (`npm run start:dev`) when the user **explicitly** asks to run the application — never as part of "start the environment".
+
+The **video worker** (`video-worker`) is part of the stack: `docker compose up -d` starts it together with the queue (Redis) and storage (MinIO), as the phase-03 acceptance criteria require. Confirm it with `docker compose logs video-worker` (expect "Video worker started and connected to Redis").
+
+It can stay running while the test suites run. Every Jest config loads `test/setup-queue-isolation.ts` after `dotenv/config`, which sets `QUEUE_PREFIX` to the test prefix (`TEST_QUEUE_PREFIX` in `queue.constants.ts`). The suites' queues, workers and schedulers therefore live under their own Redis keys, and the Compose worker (default prefix `bull`) never consumes their jobs. Any `Queue`/`Worker` a test builds by hand must pass `prefix: queueConfig().prefix`.
 
 ## Development Environment
 
@@ -34,6 +40,10 @@ docker compose exec nestjs-api npm run start:dev
 Services:
 - `nestjs-api` — NestJS API, port `3000`
 - `db` — PostgreSQL 17, port `5432`, database `streamtube`, user/password `streamtube`
+- `redis` — Redis 7, port `6379`; backs the BullMQ queues `video-processing` and `video-maintenance`
+- `minio` — S3-compatible object storage, API on port `9000` (console not published); `minio-init` creates the bucket and exits
+- `mailpit` — SMTP capture, SMTP `1025`, web UI `8025`
+- `video-worker` — second process of the app (`src/main.worker.ts`, `WorkerModule`): same image and bind mount, no HTTP port, runs `npm run start:worker:dev`; starts with `docker compose up -d` (see above)
 
 All verification and teardown commands run on the **host machine**:
 
@@ -47,6 +57,7 @@ docker compose exec db pg_isready -U streamtube
 # Check container logs
 docker compose logs nestjs-api
 docker compose logs db
+docker compose logs video-worker   # expect "Video worker started and connected to Redis"
 
 # Tear down the entire environment
 docker compose down
@@ -62,6 +73,7 @@ docker compose down
 npm run start:dev                        # Dev server with hot-reload
 npm run build                            # Compile to dist/
 npm run start:prod                       # Run compiled build
+npm run start:worker                     # Run the compiled worker (dist/main.worker.js)
 
 npm test                                 # Unit tests
 npm run test:watch                       # Unit tests in watch mode
@@ -119,7 +131,7 @@ Conventions for **how to write** each kind of test (mocking patterns, AAA struct
 
 These settings are required in `package.json` (jest config) and `test/jest-e2e.json` for the project's tests to work correctly:
 
-- `setupFiles: ["dotenv/config"]` — without this, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS.
+- `setupFiles: ["dotenv/config", ".../test/setup-queue-isolation.ts"]` — without `dotenv/config`, `.env` is not loaded inside the Jest process. `DB_HOST`, `JWT_SECRET`, etc. fall back to undefined or to the host's `localhost`, breaking container-to-container DNS. The second file must come after it: it forces the test BullMQ prefix so the running `video-worker` never takes test jobs.
 - `testRegex: '.*\\.(spec|integration-spec)\\.ts$'` — covers both unit (`*.spec.ts`) and integration (`*.integration-spec.ts`) suffixes.
 - `forceExit: true` (both configs) — `@nestjs-modules/mailer`'s `HandlebarsAdapter` loads the native `@css-inline/css-inline` addon at import time, which leaves a `CustomGC` handle (`--detectOpenHandles`) that no app teardown can close; without it Jest never exits after the run. Still close apps/data sources in `afterAll` — `forceExit` only covers this third-party handle.
 - `testTimeout` (30 s unit/integration, 60 s e2e) — booting modules against the real DB on the Docker bind mount routinely exceeds Jest's 5 s default in `beforeAll`.
@@ -151,6 +163,58 @@ NestJS with standard module structure. Source lives in `src/`, compiled output i
 
 - Each domain feature gets its own module (e.g., `UsersModule`, `VideosModule`) registered in `AppModule`
 - Controllers handle HTTP routing; Services hold business logic; both are scoped to their module
+
+## Videos (phase 03)
+
+Decisions: `docs/decisions/technical-decisions-phase-03-videos.md` (cited in code as `phase-03-videos/TD-NN`).
+
+### Modules
+
+| Module | Process | Responsibility |
+|---|---|---|
+| `VideosModule` (`src/videos/`) | API | `Video` entity, `VideosController`, `VideosService`: upload handshake, read, media URLs, reprocess |
+| `StorageModule` (`src/storage/`) | API + worker | `StorageService` over two `S3Client`s: `STORAGE_INTERNAL_CLIENT` (`STORAGE_ENDPOINT`, server-side I/O) and `STORAGE_PRESIGN_CLIENT` (`STORAGE_PUBLIC_ENDPOINT`, URLs handed to the browser) |
+| `QueueModule` (`src/queue/`) | API + worker | BullMQ root config (Redis, `QUEUE_PREFIX`), the `video-processing` and `video-maintenance` queues, `VideoProcessingProducer` |
+| `MediaModule` (`src/media/`) | worker | `FfmpegService` (ffprobe/ffmpeg via `ProcessRunner`) |
+| `WorkerModule` (`src/worker.module.ts`) | worker | Entry point `src/main.worker.ts`; registers `VideoProcessor` and `AbandonedUploadSweeper` |
+
+The API never runs FFmpeg; media bytes never pass through the API or the BFF (browser ↔ storage via presigned URLs, TD-04/TD-09).
+
+### Endpoints
+
+All require the access token. Only the owner (the video's channel owner) can see a video; anyone else gets `404 VIDEO_NOT_FOUND`.
+
+| Method | Path | Status | Purpose |
+|---|---|---|---|
+| `POST` | `/videos` | 201 | Validate MIME/size (≤ 10 GiB), create the `draft` row with a unique `public_id`, start the S3 multipart upload |
+| `POST` | `/videos/:publicId/upload/parts` | 200 | Presigned PUT URLs for part numbers (≤ 100 per request) |
+| `GET` | `/videos/:publicId/upload/parts` | 200 | Parts already stored (resume an interrupted upload) |
+| `POST` | `/videos/:publicId/upload/complete` | 200 | Complete the multipart upload, check the real size, `draft → processing`, enqueue the job |
+| `GET` | `/videos/:publicId` | 200 | Video details: status, metadata, error fields |
+| `GET` | `/videos/:publicId/media` | 200 | Presigned GET URLs for stream (HTTP Range), thumbnail and download (`Content-Disposition: attachment`); `409 VIDEO_NOT_READY` unless `ready` |
+| `POST` | `/videos/:publicId/reprocess` | 202 | `failed → processing` and re-enqueue; `409 VIDEO_NOT_REPROCESSABLE` for `UPLOAD_ABANDONED` / `FILE_TOO_LARGE` |
+
+After changing any of them, regenerate the contract (`npm run openapi:export`, then `bash scripts/sync-openapi.sh` from the repo root).
+
+### Status lifecycle (TD-12)
+
+`draft → processing → ready | failed`, one `status` column. Every transition is a conditional update (`WHERE status = <expected>`), so concurrent or repeated calls cannot skip a state.
+
+- `draft`: created by `POST /videos`; the multipart upload is open.
+- `processing`: set by `complete` (or `reprocess`); the job `process-video` has `jobId = videoId`, 3 attempts with exponential backoff.
+- `ready`: the worker stored `processed.mp4` and `thumbnail.jpg` and the metadata (`duration`, `width`, `height`, `video_codec`, `audio_codec`, `file_size`, `container`).
+- `failed`: `processing_error_code`, `processing_error_message` and `processing_failed_at` are set. Codes: `FILE_TOO_LARGE`, `NO_VIDEO_STREAM`, `PROBE_FAILED` (unrecoverable, no retry), `TRANSCODE_FAILED`, `THUMBNAIL_FAILED`, `STORAGE_UNAVAILABLE`, `UPLOAD_ABANDONED`, `PROCESSING_FAILED` (unclassified worker failure).
+- The sweeper (`sweep-abandoned-uploads`, cron `0 * * * *`) aborts drafts older than `UPLOAD_TTL_HOURS`, deletes their objects and marks them `failed` with `UPLOAD_ABANDONED`.
+
+### Storage (TD-01)
+
+One bucket (`STORAGE_BUCKET`; MinIO in dev, `minio-init` creates it), one prefix per video, keys built only by `videoStorageKeys` (`src/storage/video-storage-keys.ts`):
+
+- `videos/{id}/original`: the upload, kept so a failed video can be reprocessed (deleted only for `FILE_TOO_LARGE` and `UPLOAD_ABANDONED`)
+- `videos/{id}/processed.mp4`: H.264/AAC MP4 with faststart, streamed and downloaded (TD-07)
+- `videos/{id}/thumbnail.jpg`: frame at 10% of the duration (min 1 s), 1280 px wide (TD-10)
+
+Presigned URLs expire after `STORAGE_PRESIGN_TTL_SECONDS`. MinIO CORS allows the frontend origin (`MINIO_CORS_ALLOW_ORIGIN`).
 
 ## Code Conventions
 

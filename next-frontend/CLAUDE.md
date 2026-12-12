@@ -136,7 +136,14 @@ Source of decisions: `docs/decisions/technical-decisions-next-frontend-openapi-t
 
 The concrete value of `API_URL` depends on Docker Compose topology (e.g., `http://nestjs-api:3000` on a shared Compose network vs `http://host.docker.internal:3000` from a separate stack). The stacks are currently separate — networking integration is deferred to its own infra task; in the meantime, `.env.local` carries whichever value the local environment can reach.
 
-Media streaming will eventually come from Object Storage (S3/MinIO) — TBD.
+#### Exception: media bytes go browser ↔ storage
+
+The strict BFF model has **one** scoped exception, for **media bytes only** (phase-03-videos/TD-04 revision, TD-09). The browser transfers them directly to and from Object Storage (S3/MinIO) through short-lived **presigned URLs**:
+
+- **Upload:** `PUT` of each multipart part to the presigned part URL.
+- **Playback and download:** `GET` of the presigned `stream_url` (HTTP Range), `thumbnail_url` and `download_url`, e.g. as a `<video>`/`<img>` `src` or a download link.
+
+The presigned URLs themselves, and **every** API call (initiating, listing and completing the upload, reading the video, requesting media URLs, reprocessing), still go through the Route Handlers under `app/api/**`. The exception covers storage hosts only: it never allows a browser call to the NestJS API, and it adds no client-exposed backend URL. A presigned URL is a short-lived bearer credential, so do not log, persist or cache it beyond its `expires_in`.
 
 Refer to the C4 container diagram at `docs/diagrams/software-arch.mermaid` for the full system view.
 
